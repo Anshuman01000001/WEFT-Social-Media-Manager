@@ -1,0 +1,59 @@
+import { join } from 'node:path'
+import { BrowserWindow, app, shell } from 'electron'
+
+/**
+ * The main process.
+ *
+ * It owns the window, the tray and the OS notifications. It does not decide
+ * anything about workflows - that is the worker's job.
+ */
+function createWindow(): void {
+  const mainWindow = new BrowserWindow({
+    width: 1100,
+    height: 720,
+    show: false,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      // The renderer gets no Node access. Everything it needs goes through
+      // the preload script's contextBridge.
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  })
+
+  mainWindow.on('ready-to-show', () => {
+    mainWindow.show()
+  })
+
+  // Links to the outside world open in the user's browser, not in the app.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+
+  // In development the renderer is served by Vite. In a packaged build it is
+  // a file on disk.
+  const rendererUrl = process.env['ELECTRON_RENDERER_URL']
+  if (rendererUrl) {
+    void mainWindow.loadURL(rendererUrl)
+  } else {
+    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  }
+}
+
+app.whenReady().then(() => {
+  // Required on Windows for notifications and taskbar grouping to work.
+  app.setAppUserModelId('com.weft.app')
+
+  createWindow()
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})

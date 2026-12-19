@@ -1,0 +1,16 @@
+# Local development secrets for `wrangler dev`.
+#
+# Copy to .dev.vars (gitignored) and fill in:
+#   cp .dev.vars.example .dev.vars
+#
+# The deployed worker gets the same values with:
+#   wrangler secret put <NAME>
+
+# Shared secret the desktop app sends as "Authorization: Bearer <key>".
+# Generate one with:  openssl rand -hex 32
+API_KEY=dev-only-replace-me
+
+# The Gmail account that sends the notification email.
+# Needs 2-Step Verification and an App Password.
+SMTP_USER=workflows@example.com
+SMTP_APP_PASSWORD=0000 0000 0000 0000

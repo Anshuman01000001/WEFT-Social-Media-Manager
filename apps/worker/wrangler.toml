@@ -1,0 +1,22 @@
+name = "weft-worker"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# The scheduler tick. Cloudflare Cron Triggers fire on whole minutes, in UTC,
+# so once a minute is the finest cadence available.
+[triggers]
+crons = ["* * * * *"]
+
+# The source of truth for the whole app.
+#
+# Replace the placeholder with the id printed by:
+#   npx wrangler d1 create weft
+[[d1_databases]]
+binding = "DB"
+database_name = "weft"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true

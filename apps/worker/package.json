@@ -1,0 +1,22 @@
+{
+  "name": "@weft/worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cloudflare Worker that owns the WEFT schedule, the database and the email sender",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
+  },
+  "dependencies": {
+    "@weft/engine": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "wrangler": "4.176.0"
+  }
+}

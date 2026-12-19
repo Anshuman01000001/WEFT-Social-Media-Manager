@@ -1,0 +1,44 @@
+{
+  "name": "weft",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WEFT - a workflow loop app for a clothing brand",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n worker,desktop -c cyan,magenta \"npm:dev:worker\" \"npm:dev:desktop\"",
+    "dev:worker": "npm run dev --workspace @weft/worker",
+    "dev:desktop": "npm run dev --workspace @weft/desktop",
+    "setup": "npm run setup:electron --workspace @weft/desktop",
+    "build": "npm run build --workspace @weft/worker && npm run build --workspace @weft/desktop",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "concurrently": "10.1.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  }
+}
