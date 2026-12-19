@@ -1,0 +1,65 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+    outputs:
+      api:
+        value: ${{ jobs.verify.outputs.api }}
+      desktop:
+        value: ${{ jobs.verify.outputs.desktop }}
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.detect.outputs.api }}
+      desktop: ${{ steps.detect.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate workflows
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7 -shellcheck= -pyflakes= .github/workflows/*.yml
+      - id: detect
+        run: |
+          node -p "require('./package.json').packageManager"
+          for dir in packages/shared apps/api apps/desktop; do
+            if [[ -f "$dir/package.json" ]]; then
+              echo "${dir##*/}=true" >> "$GITHUB_OUTPUT"
+              echo "active=true" >> "$GITHUB_OUTPUT"
+              test -f pnpm-lock.yaml
+            else
+              echo "Skipping $dir until package.json exists" >> "$GITHUB_STEP_SUMMARY"
+              if git ls-files "$dir" | grep -E '\.(tsx?|jsx?|sql|mjs|cjs)$'; then
+                echo "::error::Missing $dir/package.json"
+                exit 1
+              fi
+            fi
+          done
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.active == 'true'
+        with:
+          node-version: '22.x'
+      - if: steps.detect.outputs.active == 'true'
+        run: |
+          npm install -g pnpm@11.25.0
+          pnpm install --frozen-lockfile
+          for dir in packages/shared apps/api apps/desktop; do
+            if [[ -f "$dir/package.json" ]]; then
+              pnpm --dir "$dir" run lint
+              pnpm --dir "$dir" run typecheck
+              pnpm --dir "$dir" run test
+              pnpm --dir "$dir" run build
+            fi
+          done
+      - name: Validate Worker and local D1
+        if: steps.detect.outputs.api == 'true'
+        working-directory: apps/api
+        run: |
+          pnpm exec wrangler deploy --dry-run
+          if compgen -G 'migrations/*.sql' > /dev/null; then
+            pnpm exec wrangler d1 migrations apply DB --local
+          fi

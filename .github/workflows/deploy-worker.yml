@@ -1,0 +1,43 @@
+name: Deploy Worker
+on:
+  push:
+    branches: [main]
+    paths: ['apps/api/**', 'packages/shared/**', 'pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: checks
+    if: github.ref == 'refs/heads/main' && needs.checks.outputs.api == 'true' && vars.DEPLOY_WORKER == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: weft-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - run: npm install -g pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r run build
+      - name: Apply migrations and deploy current main
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          HEALTH_URL: ${{ vars.WORKER_HEALTH_URL }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          [[ "$HEALTH_URL" == https://* ]]
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          if compgen -G 'migrations/*.sql' > /dev/null; then
+            pnpm exec wrangler d1 migrations apply DB --remote
+          fi
+          pnpm exec wrangler deploy
+          curl -fsS --retry 5 --retry-all-errors --max-time 15 "$HEALTH_URL" -o /dev/null
