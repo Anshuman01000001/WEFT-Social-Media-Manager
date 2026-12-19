@@ -22,12 +22,12 @@ The reasoning behind each choice is kept separately as design notes:
 
 ## Requirements
 
-| Tool       | Version   | Notes                                                |
-| ---------- | --------- | ---------------------------------------------------- |
-| Node       | 22.12+    | `.nvmrc` pins 22. `npm` 10+ ships with it.           |
-| npm        | 10+       | This repo uses **npm workspaces**. No pnpm, no yarn. |
-| Git        | any       |                                                      |
-| Cloudflare | free tier | Only needed for the worker.                          |
+| Tool       | Version   | Notes                                                                      |
+| ---------- | --------- | -------------------------------------------------------------------------- |
+| Node       | 22.19+    | `.nvmrc` pins 22.                                                          |
+| pnpm       | 11.25.0   | Pinned in `packageManager`. `corepack enable`, or `npm i -g pnpm@11.25.0`. |
+| Git        | any       |                                                                            |
+| Cloudflare | free tier | Only needed for the worker.                                                |
 
 Electron downloads a ~100 MB binary. That is normal.
 
@@ -36,54 +36,77 @@ Electron downloads a ~100 MB binary. That is normal.
 ```bash
 git clone https://github.com/Anshuman01000001/WEFT-Social-Media-Manager.git
 cd WEFT-Social-Media-Manager
-npm install
-npm run setup       # downloads the Electron binary - see the note below
-npm run verify      # typecheck + lint + format check + tests
-npm run dev         # worker on :8787, Electron window opens
+pnpm install
+pnpm setup        # downloads the Electron binary - see the note below
+pnpm verify       # typecheck + lint + format check + tests
+pnpm dev          # worker on :8787, Electron window opens
 ```
 
-> **Why is `npm run setup` a separate step?** Electron 45 no longer downloads
-> its binary during `npm install` - the download is an explicit
+> **Why is `pnpm setup` a separate step?** Electron 45 no longer downloads
+> its binary during `pnpm install` - the download is an explicit
 > `install-electron` command. Rather than hide it in a lifecycle hook, it is
 > a named script you run once, so nothing surprising happens during install.
 > It is safe to re-run.
-
-The desktop app starts without a Cloudflare account. The worker needs one -
-see [docs/local-development.md](docs/local-development.md) for the full setup,
-including creating the D1 database and setting the secrets.
 
 ## Repository layout
 
 ```
 weft/
 ├── apps/
-│   ├── desktop/        Electron + React + Vite - the client
-│   └── worker/         Cloudflare Worker + D1 - the scheduler
+│   ├── api/            Cloudflare Worker + D1 - the scheduler
+│   └── desktop/        Electron + React + Vite - the client
 ├── packages/
-│   └── engine/         Shared pure rules engine - no Electron, no SQL
+│   └── shared/         Shared pure rules - no Electron, no SQL
 ├── docs/
-└── .github/workflows/  CI
+└── .github/workflows/  CI, worker deploy, desktop release
 ```
 
 ## Scripts
 
 Run from the repository root.
 
-| Command                           | What it does                            |
-| --------------------------------- | --------------------------------------- |
-| `npm run dev`                     | Worker and desktop app together         |
-| `npm run dev:worker`              | Worker only (`wrangler dev`)            |
-| `npm run dev:desktop`             | Desktop app only (`electron-vite dev`)  |
-| `npm run build`                   | Compile-check the worker, build the app |
-| `npm run typecheck`               | `tsc --noEmit` in every package         |
-| `npm run lint` / `lint:fix`       | ESLint                                  |
-| `npm run format` / `format:check` | Prettier                                |
-| `npm test` / `test:watch`         | Vitest                                  |
-| `npm run test:coverage`           | Vitest with the 80% gate                |
-| `npm run verify`                  | Everything CI runs, in one command      |
+| Command                        | What it does                           |
+| ------------------------------ | -------------------------------------- |
+| `pnpm dev`                     | Worker and desktop app together        |
+| `pnpm dev:worker`              | Worker only (`wrangler dev`)           |
+| `pnpm dev:desktop`             | Desktop app only (`electron-vite dev`) |
+| `pnpm build`                   | Build every package                    |
+| `pnpm typecheck`               | `tsc --noEmit` in every package        |
+| `pnpm lint` / `lint:fix`       | ESLint                                 |
+| `pnpm format` / `format:check` | Prettier                               |
+| `pnpm test` / `test:watch`     | Vitest                                 |
+| `pnpm test:coverage`           | Vitest with the 80% gate               |
+| `pnpm verify`                  | Everything CI runs, in one command     |
+
+## CI/CD
+
+Three workflows in `.github/workflows/`:
+
+| Workflow              | Triggers on          | What it does                                                                                                                                                      |
+| --------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`              | every push, every PR | Validates the workflow files, then lints, typechecks, tests and builds every package. Also dry-runs the Worker and applies the D1 migrations to a local database. |
+| `deploy-worker.yml`   | push to `main`       | Applies the D1 migrations to the real database and deploys the Worker, then health-checks it.                                                                     |
+| `release-desktop.yml` | a `v*.*.*` tag       | Builds the Windows installer and the Linux AppImage, and publishes them to a GitHub Release.                                                                      |
+
+**Pull requests never deploy.** The deploy workflow only runs on `main`, and
+only when the repository variable `DEPLOY_WORKER` is `true`.
+
+### One-time setup on GitHub
+
+- **Secrets** (Settings → Secrets → Actions): `CLOUDFLARE_ACCOUNT_ID` and
+  `CLOUDFLARE_API_TOKEN`. Give the token Workers Scripts Edit and D1 Edit
+  for the target account.
+- **Variables** (Settings → Secrets → Actions → Variables):
+  `WORKER_HEALTH_URL` (the full `https://` health endpoint) and
+  `DEPLOY_WORKER` (set to `true` last).
+- **Environment**: create one called `production`, restricted to `main`.
+- **Branch protection**: require the `verify` check on `main`.
+
+The first deployment is manual - run **Deploy Worker** from the Actions tab on
+`main` once the secrets and variables are in place.
 
 ## Further reading
 
 - [docs/architecture.md](docs/architecture.md) - how the three pieces fit together
 - [docs/local-development.md](docs/local-development.md) - full setup, including Cloudflare
-- [CONTRIBUTING.md](CONTRIBUTING.md) - branching, commits and working conventions
+- [CONTRIBUTING.md](CONTRIBUTING.md) - branching, commits, CI/CD and working conventions

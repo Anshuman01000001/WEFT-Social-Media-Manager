@@ -17,14 +17,14 @@ is kept separately as design notes:
  Gmail SMTP  ◄────────────────────  the worker sends
 ```
 
-### `packages/engine` - the rules
+### `packages/shared` - the rules
 
 Pure TypeScript. No Electron, no SQL, no `Date.now()`. It takes an injected
 `Clock` and answers questions like "is this step overdue?", "when is this
 step due?", "was this finished early?". Both other pieces import it, so the
 UI and the scheduler cannot disagree about what is due.
 
-### `apps/worker` - the scheduler
+### `apps/api` - the scheduler
 
 A Cloudflare Worker with a D1 database and a Cron Trigger that fires every
 minute. It owns the schedule: it opens runs, writes deadlines, marks steps
@@ -40,14 +40,14 @@ pending. It keeps a disposable local cache so the window opens instantly.
 
 | Seam            | Where                          | Why it exists                                        |
 | --------------- | ------------------------------ | ---------------------------------------------------- |
-| `Clock`         | `packages/engine/src/clock.ts` | Lets tests and demo mode control time                |
-| `Env`           | `apps/worker/src/env.ts`       | Every binding and secret the worker has, in one type |
+| `Clock`         | `packages/shared/src/clock.ts` | Lets tests and demo mode control time                |
+| `Env`           | `apps/api/src/env.ts`          | Every binding and secret the worker has, in one type |
 | `contextBridge` | `apps/desktop/src/preload`     | The only way the renderer reaches the main process   |
 
 ## Data
 
 D1 is the source of truth. The schema is in
-`apps/worker/migrations/0001_init.sql`.
+`apps/api/migrations/0001_init.sql`.
 
 ## Not built yet
 

@@ -1,18 +1,18 @@
 appId: com.weft.app
 productName: WEFT
 directories:
-  buildResources: build
+  # The release workflow uploads apps/desktop/release/*.{AppImage,exe},
+  # so the packager has to write there rather than to its default dist/.
+  output: release
 files:
   - '!src/*'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
   - '!{.env,.env.*,*.md}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
-asarUnpack:
-  - resources/**
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,*.config.ts}'
 win:
   executableName: WEFT
 nsis:
-  artifactName: ${name}-${version}-setup.${ext}
+  artifactName: ${productName}-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
@@ -20,12 +20,15 @@ mac:
   category: public.app-category.productivity
   notarize: false
 dmg:
-  artifactName: ${name}-${version}.${ext}
+  artifactName: ${productName}-${version}.${ext}
 linux:
+  # The package name is scoped (@weft/desktop), and electron-builder would
+  # otherwise derive the executable name from it - which is not a valid path.
+  executableName: WEFT
   target:
     - AppImage
-    - deb
   category: Utility
 appImage:
-  artifactName: ${name}-${version}.${ext}
+  artifactName: ${productName}-${version}.${ext}
 npmRebuild: false
+publish: null

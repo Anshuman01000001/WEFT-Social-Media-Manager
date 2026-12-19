@@ -4,20 +4,17 @@
   "private": true,
   "description": "WEFT - a workflow loop app for a clothing brand",
   "type": "module",
+  "packageManager": "pnpm@11.25.0",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.19.0"
   },
-  "workspaces": [
-    "packages/*",
-    "apps/*"
-  ],
   "scripts": {
-    "dev": "concurrently -n worker,desktop -c cyan,magenta \"npm:dev:worker\" \"npm:dev:desktop\"",
-    "dev:worker": "npm run dev --workspace @weft/worker",
-    "dev:desktop": "npm run dev --workspace @weft/desktop",
-    "setup": "npm run setup:electron --workspace @weft/desktop",
-    "build": "npm run build --workspace @weft/worker && npm run build --workspace @weft/desktop",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "setup": "pnpm --filter @weft/desktop run setup:electron",
+    "dev": "concurrently -n worker,desktop -c cyan,magenta \"pnpm:dev:worker\" \"pnpm:dev:desktop\"",
+    "dev:worker": "pnpm --filter @weft/api run dev",
+    "dev:desktop": "pnpm --filter @weft/desktop run dev",
+    "build": "pnpm -r run build",
+    "typecheck": "pnpm -r --if-present run typecheck",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -25,7 +22,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run test"
+    "verify": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

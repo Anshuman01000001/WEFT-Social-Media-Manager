@@ -1,6 +1,10 @@
 node_modules/
 dist/
 out/
-build/
+release/
 coverage/
+.wrangler/
+
+# Lockfiles are generated. Formatting them breaks the frozen-lockfile check.
+pnpm-lock.yaml
 package-lock.json

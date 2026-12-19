@@ -1,0 +1,16 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 11 refuses to finish an install if a dependency has a build script
+# that has not been explicitly allowed here - and every `pnpm run` then
+# fails, because pnpm re-checks the install before running anything.
+#
+# These three are the only ones that ask:
+#   esbuild             - the bundler binary behind Vite and Vitest
+#   workerd             - the Cloudflare Workers runtime
+#   electron-winstaller - picks the right 7za for the platform (Windows builds)
+allowBuilds:
+  electron-winstaller: true
+  esbuild: true
+  workerd: true

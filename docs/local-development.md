@@ -5,25 +5,25 @@ on this project.
 
 ## 1. Prerequisites
 
-- Node 22.12+ - `nvm install && nvm use` picks up `.nvmrc`
-- npm 10+ - it ships with Node
+- Node 22.19+ - `nvm install && nvm use` picks up `.nvmrc`
+- pnpm 11.25.0 - `corepack enable`, or `npm i -g pnpm@11.25.0`
 - A Cloudflare account - the free tier is enough to start
 
-Check: `node -v` and `npm -v`.
+Check: `node -v` and `pnpm -v`.
 
 ## 2. Clone and install
 
 ```bash
 git clone https://github.com/Anshuman01000001/WEFT-Social-Media-Manager.git
 cd WEFT-Social-Media-Manager
-npm install
+pnpm install
 ```
 
-`npm install` pulls the dependencies. It does **not** download the
+`pnpm install` pulls the dependencies. It does **not** download the
 Electron binary - Electron 45 makes that an explicit step:
 
 ```bash
-npm run setup
+pnpm setup
 ```
 
 That runs `install-electron`, which fetches the ~100 MB runtime. It is safe
@@ -32,7 +32,7 @@ to re-run, and it is the only step that needs the network a second time.
 Verify the scaffold before writing anything:
 
 ```bash
-npm run verify
+pnpm verify
 ```
 
 That runs the typecheck, ESLint, the Prettier check and the test suite. All
@@ -42,7 +42,7 @@ environment rather than your code - fix that first.
 ## 3. The desktop app
 
 ```bash
-npm run dev:desktop
+pnpm dev:desktop
 ```
 
 An Electron window opens with a placeholder screen. The renderer has HMR; the
@@ -53,27 +53,27 @@ main and preload processes restart when you change them.
 ### 4.1 Create the D1 database
 
 ```bash
-cd apps/worker
-npx wrangler login
-npx wrangler d1 create weft
+cd apps/api
+pnpm exec wrangler login
+pnpm exec wrangler d1 create weft
 ```
 
-That prints a `database_id`. Put it in `apps/worker/wrangler.toml`, replacing
-`REPLACE_WITH_YOUR_D1_DATABASE_ID`.
+That prints a `database_id`. Put it in `apps/api/wrangler.toml`, replacing
+`00000000-0000-0000-0000-000000000000`.
 
 ### 4.2 Set the secrets
 
 Secrets are **not** in `wrangler.toml` and **not** in git.
 
 ```bash
-npx wrangler secret put API_KEY          # a long random string
-npx wrangler secret put SMTP_USER        # the Gmail address that sends
-npx wrangler secret put SMTP_APP_PASSWORD
+pnpm exec wrangler secret put API_KEY          # a long random string
+pnpm exec wrangler secret put SMTP_USER        # the Gmail address that sends
+pnpm exec wrangler secret put SMTP_APP_PASSWORD
 ```
 
 Generate the API key with `openssl rand -hex 32`.
 
-For local development, `wrangler dev` reads `apps/worker/.dev.vars` instead:
+For local development, `wrangler dev` reads `apps/api/.dev.vars` instead:
 
 ```bash
 cp .dev.vars.example .dev.vars
@@ -82,13 +82,13 @@ cp .dev.vars.example .dev.vars
 ### 4.3 Apply the migrations locally
 
 ```bash
-npx wrangler d1 migrations apply DB --local
+pnpm exec wrangler d1 migrations apply DB --local
 ```
 
 ### 4.4 Run it
 
 ```bash
-npm run dev:worker
+pnpm dev:worker
 ```
 
 `http://localhost:8787/health` should answer.
@@ -96,27 +96,30 @@ npm run dev:worker
 ## 5. Both at once
 
 ```bash
-npm run dev
+pnpm dev
 ```
 
 ## 6. Deploying
 
-Not needed for the demo, but:
+The `deploy-worker.yml` workflow does this on `main`. To deploy by hand:
 
 ```bash
-npm run deploy --workspace @weft/worker
+pnpm --filter @weft/api run deploy
 ```
+
+See the CI/CD section of the README for the secrets and variables it needs.
 
 ## Troubleshooting
 
-| Symptally                           | Likely cause                                                                                     |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `npm install` fails on Electron     | Network or proxy. Set `ELECTRON_MIRROR` and retry.                                               |
-| `wrangler d1` asks you to log in    | Run `npx wrangler login`.                                                                        |
-| `Cannot find module '@weft/engine'` | You are not in the repo root, or `npm install` has not been run.                                 |
-| The Electron window is blank        | The renderer failed to build. Run `npm run build --workspace @weft/desktop` and read the output. |
-| The worker cannot find the database | `database_id` is still the placeholder in `wrangler.toml`.                                       |
-| A cron change does not take effect  | Cloudflare propagates cron changes for up to 15 minutes.                                         |
+| Symptom                                               | Likely cause                                                                                   |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `pnpm install` fails                                  | Network or proxy.                                                                              |
+| `pnpm: Command failed with exit code 1: pnpm install` | The lockfile is out of step with a package.json. Run `pnpm install` and commit the lockfile.   |
+| `pnpm exec wrangler d1` asks you to log in            | Run `pnpm exec wrangler login`.                                                                |
+| `Cannot find module '@weft/shared'`                   | You are not in the repo root, or `pnpm install` has not been run.                              |
+| The Electron window is blank                          | The renderer failed to build. Run `pnpm --filter @weft/desktop run build` and read the output. |
+| The worker cannot find the database                   | `database_id` is still the placeholder in `wrangler.toml`.                                     |
+| A cron change does not take effect                    | Cloudflare propagates cron changes for up to 15 minutes.                                       |
 
 ### `npm audit` reports 13 vulnerabilities
 
@@ -130,14 +133,15 @@ there is nothing to fix here without breaking the packaging step. Re-check
 when `electron-builder` moves to `tar@8`; do not force it with an
 `overrides` block.
 
-### npm says install scripts were blocked
+### pnpm says build scripts were ignored
 
-npm 12 blocks dependency lifecycle scripts unless they are allowlisted. The
-three it flags - `esbuild`, `workerd` and `electron-winstaller` - all ship
-their platform binaries as optional dependencies, so the blocked scripts are
-not needed and the toolchain works. If a build fails with a missing binary,
-allow the script then:
+pnpm refuses to finish an install if a dependency has a build script that has
+not been allowed in `pnpm-workspace.yaml`. The three that ask are allowed
+there already:
 
-```bash
-npm install-scripts approve esbuild
-```
+- `esbuild` - the bundler binary behind Vite and Vitest
+- `workerd` - the Cloudflare Workers runtime
+- `electron-winstaller` - picks the right 7za for the platform (Windows builds)
+
+If pnpm ever adds another one, add it to `allowBuilds` in
+`pnpm-workspace.yaml` rather than running `pnpm approve-builds` blindly.
