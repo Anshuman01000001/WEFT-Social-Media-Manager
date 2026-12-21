@@ -76,7 +76,5 @@ export interface Settings {
   recipientEmail: string
   /** A step counts as early when it beats its deadline by this fraction. */
   rewardThresholdRatio: number
-  /** Real minutes per simulated hour in demo mode. 60 is normal time. */
-  demoTimeScale: number
   launchAtLogin: boolean
 }
