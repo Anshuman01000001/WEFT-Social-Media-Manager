@@ -50,3 +50,36 @@ export class ManualClock implements Clock {
     return ManualClock.at(this.current + ms)
   }
 }
+
+/**
+ * A clock that runs faster than the one underneath it. Demo mode only.
+ *
+ * At scale 60, one real minute reads as one hour, so a whole run - start,
+ * a step going overdue, a time-out - plays out inside a meeting. It reads
+ * `origin` at the moment the base clock reads `origin`, and every real
+ * millisecond after that counts as `scale` milliseconds.
+ *
+ * The origin must be the same everywhere the clock is built (worker and
+ * app), or the two will read different times. Development environment
+ * only: production always uses `systemClock`.
+ */
+export class ScaledClock implements Clock {
+  private constructor(
+    private readonly base: Clock,
+    private readonly origin: number,
+    private readonly scale: number,
+  ) {}
+
+  /** A clock running `scale` times faster than `base`, counted from `origin`. */
+  static from(base: Clock, origin: number, scale: number): ScaledClock {
+    if (!Number.isFinite(scale) || scale <= 0) {
+      throw new RangeError(`ScaledClock scale must be a positive number, got ${scale}`)
+    }
+    return new ScaledClock(base, origin, scale)
+  }
+
+  /** The scaled time, in whole epoch milliseconds. */
+  now(): number {
+    return Math.round(this.origin + (this.base.now() - this.origin) * this.scale)
+  }
+}
