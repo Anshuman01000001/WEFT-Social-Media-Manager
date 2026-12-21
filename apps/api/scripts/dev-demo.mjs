@@ -47,8 +47,8 @@ if (!Number.isFinite(tickSeconds) || tickSeconds <= 0) {
 if (!Number.isInteger(port) || port <= 0) fail(`--port must be a port number, got "${values.port}"`)
 
 const base = `http://localhost:${port}`
-/** wrangler's own banner, without the advert, so the demo log stays readable. */
-const quietEnv = { ...process.env, WRANGLER_HIDE_BANNER: 'true' }
+/** No wrangler advert banner, and no usage telemetry sent to Cloudflare from the demo. */
+const quietEnv = { ...process.env, WRANGLER_HIDE_BANNER: 'true', WRANGLER_SEND_METRICS: 'false' }
 
 // 1. Wipe the demo database, and only it.
 if (!demoState.endsWith(join('apps', 'api', '.wrangler', 'demo-state'))) {
@@ -124,7 +124,7 @@ await tick()
 
 async function tick() {
   try {
-    const fired = await fetch(`${base}/cdn-cgi/handler/scheduled?cron=*+*+*+*+*`)
+    const fired = await fetch(`${base}/cdn-cgi/local/scheduled?cron=*+*+*+*+*`)
     const clock = await (await fetch(`${base}/clock`)).json()
     ticks += 1
     log(`tick ${ticks} (${fired.status}) - demo time ${new Date(clock.now).toISOString()}`)
