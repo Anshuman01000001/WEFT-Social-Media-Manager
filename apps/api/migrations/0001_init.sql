@@ -2,9 +2,14 @@
 -- The schema the worker owns. D1 is SQLite, so this is plain SQLite.
 --
 -- Apply it locally with:
---   npm run db:migrate:local --workspace @weft/worker
+--   pnpm --filter @weft/api run db:migrate:local
 --
 -- All timestamps are epoch milliseconds in UTC. Booleans are 0 or 1.
+--
+-- The CHECK constraints keep every status column to the values the rules
+-- engine knows. A bug that writes anything else fails loudly at the insert
+-- instead of leaving a row no screen can read. They mirror the union types in
+-- packages/shared/src/types.ts - change both together.
 
 PRAGMA foreign_keys = ON;
 
@@ -13,9 +18,9 @@ CREATE TABLE IF NOT EXISTS workflows (
   name                   TEXT    NOT NULL,
   color                  TEXT    NOT NULL DEFAULT '#6366f1',
   icon                   TEXT    NOT NULL DEFAULT '',
-  loop_interval_minutes  INTEGER NOT NULL,
+  loop_interval_minutes  INTEGER NOT NULL CHECK (loop_interval_minutes > 0),
   next_start_at          INTEGER NOT NULL,
-  is_active              INTEGER NOT NULL DEFAULT 1,
+  is_active              INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   created_at             INTEGER NOT NULL,
   updated_at             INTEGER NOT NULL
 );
@@ -25,7 +30,7 @@ CREATE TABLE IF NOT EXISTS steps (
   workflow_id      TEXT    NOT NULL REFERENCES workflows (id) ON DELETE CASCADE,
   position         INTEGER NOT NULL,
   title            TEXT    NOT NULL,
-  estimate_minutes INTEGER NOT NULL,
+  estimate_minutes INTEGER NOT NULL CHECK (estimate_minutes > 0),
   UNIQUE (workflow_id, position)
 );
 
@@ -35,7 +40,9 @@ CREATE TABLE IF NOT EXISTS runs (
   scheduled_start_at INTEGER NOT NULL,
   started_at         INTEGER NOT NULL,
   ended_at           INTEGER,
-  status             TEXT    NOT NULL,
+  -- running: steps still open. completed: every step done (pass).
+  -- timed_out: ended on its own at the last deadline (fail).
+  status             TEXT    NOT NULL CHECK (status IN ('running', 'completed', 'timed_out')),
   -- Makes opening a run idempotent: a repeated tick cannot open a second
   -- run for the same slot.
   UNIQUE (workflow_id, scheduled_start_at)
@@ -49,7 +56,7 @@ CREATE TABLE IF NOT EXISTS step_runs (
   due_at        INTEGER NOT NULL,
   activated_at  INTEGER,
   completed_at  INTEGER,
-  status        TEXT    NOT NULL,
+  status        TEXT    NOT NULL CHECK (status IN ('pending', 'active', 'overdue', 'completed')),
   early_minutes INTEGER NOT NULL DEFAULT 0
 );
 
@@ -58,10 +65,11 @@ CREATE TABLE IF NOT EXISTS notification_log (
   -- Unique per event per channel. This is what stops a retry sending twice.
   dedupe_key  TEXT    NOT NULL UNIQUE,
   type        TEXT    NOT NULL,
-  channel     TEXT    NOT NULL,
+  -- email: sent by the worker. os and in_app: picked up by the app.
+  channel     TEXT    NOT NULL CHECK (channel IN ('email', 'os', 'in_app')),
   run_id      TEXT    REFERENCES runs (id) ON DELETE CASCADE,
   step_run_id TEXT    REFERENCES step_runs (id) ON DELETE CASCADE,
-  status      TEXT    NOT NULL,
+  status      TEXT    NOT NULL CHECK (status IN ('pending', 'sent', 'delivered', 'failed')),
   attempts    INTEGER NOT NULL DEFAULT 0,
   sent_at     INTEGER,
   error       TEXT

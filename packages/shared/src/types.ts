@@ -7,8 +7,14 @@
  * All timestamps are epoch milliseconds in UTC.
  */
 
-/** How far along a run is. */
-export type RunStatus = 'open' | 'completed' | 'missed'
+/**
+ * How far along a run is.
+ *
+ * - `running`   - at least one step is still open
+ * - `completed` - every step was done (a pass)
+ * - `timed_out` - the run ended on its own at its last deadline (a fail)
+ */
+export type RunStatus = 'running' | 'completed' | 'timed_out'
 
 /** Where a single step of a run has got to. */
 export type StepRunStatus = 'pending' | 'active' | 'overdue' | 'completed'
