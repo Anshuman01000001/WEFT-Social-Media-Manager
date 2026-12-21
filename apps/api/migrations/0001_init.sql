@@ -43,6 +43,16 @@ CREATE TABLE IF NOT EXISTS runs (
   -- running: steps still open. completed: every step done (pass).
   -- timed_out: ended on its own at the last deadline (fail).
   status             TEXT    NOT NULL CHECK (status IN ('running', 'completed', 'timed_out')),
+  -- The "network recovery" mark. All three stay NULL on a run that opened on
+  -- time. When the tick opened it late (the worker was down), they record how
+  -- late, how many older slots were skipped, and the step the system picked up
+  -- at (NULL when every deadline had already passed). History shows the mark
+  -- on that step; expanding it shows these details.
+  recovered_late_ms  INTEGER CHECK (recovered_late_ms IS NULL OR recovered_late_ms >= 0),
+  skipped_slots      INTEGER CHECK (skipped_slots IS NULL OR skipped_slots >= 0),
+  pickup_position    INTEGER CHECK (pickup_position IS NULL OR pickup_position >= 1),
+  CHECK ((recovered_late_ms IS NULL) = (skipped_slots IS NULL)),
+  CHECK (recovered_late_ms IS NOT NULL OR pickup_position IS NULL),
   -- Makes opening a run idempotent: a repeated tick cannot open a second
   -- run for the same slot.
   UNIQUE (workflow_id, scheduled_start_at)

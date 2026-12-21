@@ -55,6 +55,15 @@ export interface Run {
   startedAt: number
   endedAt: number | null
   status: RunStatus
+  /**
+   * The "network recovery" mark: null on a run that opened on time. Set by
+   * the tick from `recoveryFor()` when it opened the run late.
+   */
+  recoveredLateMs: number | null
+  /** Older slots skipped before this run opened. Null unless recovered. */
+  skippedSlots: number | null
+  /** The 1-based step position the system picked up at. Null unless recovered, or when every deadline had passed. */
+  pickupPosition: number | null
 }
 
 export interface StepRun {

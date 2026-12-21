@@ -174,6 +174,51 @@ describe('runs', () => {
   })
 })
 
+describe('runs - the network recovery mark', () => {
+  beforeEach(() => insertWorkflow())
+
+  /** A run with the three recovery columns set (null means "not set"). */
+  function insertRecovered(lateMs: number | null, skipped: number | null, pickup: number | null) {
+    db.prepare(
+      `INSERT INTO runs (id, workflow_id, scheduled_start_at, started_at, status,
+                         recovered_late_ms, skipped_slots, pickup_position)
+       VALUES ('r1', 'wf1', 1000, 1000, 'running', :late, :skipped, :pickup)`,
+    ).run({ late: lateMs, skipped, pickup })
+  }
+
+  it('leaves all three empty on a run that opened on time', () => {
+    insertRun()
+    expect(
+      db.prepare('SELECT recovered_late_ms, skipped_slots, pickup_position FROM runs').get(),
+    ).toEqual({ recovered_late_ms: null, skipped_slots: null, pickup_position: null })
+  })
+
+  it('stores a recovery: how late, how many slots skipped, which step it picked up at', () => {
+    insertRecovered(90 * 60_000, 2, 3)
+    expect(count('runs')).toBe(1)
+  })
+
+  it('stores a recovery where every deadline had already passed (no pickup step)', () => {
+    insertRecovered(5 * 60 * 60_000, 0, null)
+    expect(count('runs')).toBe(1)
+  })
+
+  it('refuses negative lateness, negative skipped slots or a pickup position below 1', () => {
+    expect(() => insertRecovered(-1, 0, 1)).toThrow(/CHECK/)
+    expect(() => insertRecovered(1, -1, 1)).toThrow(/CHECK/)
+    expect(() => insertRecovered(1, 0, 0)).toThrow(/CHECK/)
+  })
+
+  it('refuses half a mark: lateness and skipped slots are set together', () => {
+    expect(() => insertRecovered(60_000, null, null)).toThrow(/CHECK/)
+    expect(() => insertRecovered(null, 1, null)).toThrow(/CHECK/)
+  })
+
+  it('refuses a pickup step on a run that was not recovered', () => {
+    expect(() => insertRecovered(null, null, 2)).toThrow(/CHECK/)
+  })
+})
+
 describe('step_runs', () => {
   beforeEach(() => {
     insertWorkflow()
