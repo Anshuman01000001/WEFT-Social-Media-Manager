@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ManualClock } from '../clock'
 import {
   DEFAULT_EARLY_THRESHOLD,
+  DEFAULT_RECOVERY_GRACE_MS,
   MINUTE_MS,
   canComplete,
   classifyCompletion,
@@ -13,6 +14,7 @@ import {
   isWorkable,
   nextDeadline,
   recoveryFor,
+  recoveryGraceFor,
   runEndedAt,
   runOutcome,
   stepDeadlines,
@@ -408,5 +410,33 @@ describe('a whole run, walked through with the fake clock', () => {
     expect(runOutcome(steps, slot + 120 * MIN + 1)).toBe('timed_out')
     expect(runEndedAt(steps, slot + 120 * MIN + 1)).toBe(slot + 120 * MIN)
     expect(canComplete(steps, 1, slot + 120 * MIN + 1)).toBe(false)
+  })
+})
+
+describe('recoveryGraceFor - the grace period on a scaled clock', () => {
+  it('is the default grace in real time', () => {
+    expect(recoveryGraceFor(1)).toBe(DEFAULT_RECOVERY_GRACE_MS)
+  })
+
+  it('is five real minutes of demo time at scale 60 (five demo hours)', () => {
+    expect(recoveryGraceFor(60)).toBe(5 * 60 * MINUTE_MS)
+  })
+
+  it('keeps a demo tick that fired one real minute late from being marked', () => {
+    const slot = 0
+    const openedAt = slot + 60 * MINUTE_MS // one real minute late at scale 60
+    expect(
+      recoveryFor({
+        slot,
+        skippedSlots: 0,
+        openedAt,
+        deadlines: [openedAt + MINUTE_MS],
+        graceMs: recoveryGraceFor(60),
+      }),
+    ).toBeNull()
+  })
+
+  it('refuses a scale that is not a positive number', () => {
+    expect(() => recoveryGraceFor(0)).toThrow(RangeError)
   })
 })

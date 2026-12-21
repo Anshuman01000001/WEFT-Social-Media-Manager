@@ -31,6 +31,19 @@ export const SHORT_BURST_MINUTES = 12 * 60
  */
 export const DEFAULT_RECOVERY_GRACE_MS = 5 * MINUTE_MS
 
+/**
+ * The recovery grace period on a clock running `scale` times faster: the same
+ * five real minutes, measured in that clock's time. At scale 60 a tick that
+ * fires one real minute late is an hour late in demo time, so without this
+ * every demo run would carry the "network recovery" mark.
+ */
+export function recoveryGraceFor(scale: number): number {
+  if (!Number.isFinite(scale) || scale <= 0) {
+    throw new RangeError(`scale must be a positive number, got ${scale}`)
+  }
+  return DEFAULT_RECOVERY_GRACE_MS * scale
+}
+
 /** How a completed step compares with its deadline. */
 export type CompletionTiming = 'early' | 'on_time' | 'late'
 

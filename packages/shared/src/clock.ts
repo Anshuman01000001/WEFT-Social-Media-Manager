@@ -83,3 +83,26 @@ export class ScaledClock implements Clock {
     return Math.round(this.origin + (this.base.now() - this.origin) * this.scale)
   }
 }
+
+/**
+ * Which clock to run on, as two plain numbers that can travel over HTTP.
+ *
+ * The worker builds its clock from this, and publishes the same numbers on
+ * `GET /clock`, so the app can build the identical clock and draw countdowns
+ * that agree with the worker to the millisecond.
+ */
+export interface ClockConfig {
+  /** How many times faster than real time. 1 is real time. */
+  scale: number
+  /** The epoch millisecond at which demo time and real time agree. Ignored at scale 1. */
+  origin: number
+}
+
+/** Real time: production, and any environment without demo mode. */
+export const REAL_TIME: ClockConfig = Object.freeze({ scale: 1, origin: 0 })
+
+/** The clock a config describes: `base` itself in real time, a `ScaledClock` otherwise. */
+export function clockFromConfig(config: ClockConfig, base: Clock = systemClock): Clock {
+  if (config.scale === 1) return base
+  return ScaledClock.from(base, config.origin, config.scale)
+}

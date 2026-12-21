@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ManualClock, ScaledClock, systemClock } from '../clock'
+import { ManualClock, REAL_TIME, ScaledClock, clockFromConfig, systemClock } from '../clock'
 
 describe('ManualClock', () => {
   it('reads the time it was given', () => {
@@ -63,5 +63,31 @@ describe('ScaledClock - demo mode', () => {
     expect(() => ScaledClock.from(systemClock, origin, Number.POSITIVE_INFINITY)).toThrow(
       RangeError,
     )
+  })
+})
+
+describe('clockFromConfig - one recipe for the worker and the app', () => {
+  const origin = 1_000_000
+
+  it('gives back the base clock untouched in real time', () => {
+    const base = ManualClock.at(origin).advance(5_000)
+    expect(clockFromConfig(REAL_TIME, base)).toBe(base)
+  })
+
+  it('uses the system clock when no base is given', () => {
+    expect(clockFromConfig(REAL_TIME)).toBe(systemClock)
+  })
+
+  it('builds a scaled clock that matches the worker reading for reading', () => {
+    const real = ManualClock.at(origin).advance(60_000)
+    const app = clockFromConfig({ scale: 60, origin }, real)
+    const worker = ScaledClock.from(real, origin, 60)
+    expect(app.now()).toBe(worker.now())
+    expect(app.now()).toBe(origin + 60 * 60_000)
+  })
+
+  it('refuses a scale that is not a positive number', () => {
+    expect(() => clockFromConfig({ scale: 0, origin })).toThrow(RangeError)
+    expect(() => clockFromConfig({ scale: Number.NaN, origin })).toThrow(RangeError)
   })
 })
