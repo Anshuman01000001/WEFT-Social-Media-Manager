@@ -8,7 +8,14 @@ import {
 import { useEffect, useState, type JSX } from 'react'
 import { completeStep, useLiveStore } from '../../state/liveStore'
 import { RunRow } from './RunRow'
-import { buildRows, formatBanked, formatCountdown, nextStart } from './model'
+import {
+  buildRows,
+  formatBanked,
+  formatCountdown,
+  nextStart,
+  type LiveRow,
+  type StepLine,
+} from './model'
 import { useNow } from './useNow'
 
 /** The Live workflows screen, wired to the live store and the clock. */
@@ -48,8 +55,9 @@ export function LiveWorkflowsView({
     return () => clearTimeout(id)
   }, [notice])
 
-  async function complete(stepRunId: string, title: string): Promise<void> {
-    const result = await onComplete(stepRunId)
+  async function complete(step: StepLine, row: LiveRow): Promise<void> {
+    const { title } = step
+    const result = await onComplete(step.stepRunId)
     if (!result.ok) {
       setNotice({ tone: 'error', text: `Couldn't save: ${result.message}. Nothing was changed.` })
       return
@@ -59,13 +67,15 @@ export function LiveWorkflowsView({
     const threshold = state?.settings.rewardThresholdRatio
     const at = completedAt ?? now
     const timing = classifyCompletion(at, dueAt, estimate, threshold)
+    // The last step ends the run.
+    const ending = step.isLast ? ` · ${row.workflowName} complete` : ''
     if (timing === 'early') {
       const banked = formatBanked(earlyMinutes(at, dueAt, estimate, threshold))
-      setNotice({ tone: 'success', text: `${title} done early · ${banked}`, reward: true })
+      setNotice({ tone: 'success', text: `${title} done early · ${banked}${ending}`, reward: true })
     } else if (timing === 'on_time') {
-      setNotice({ tone: 'success', text: `${title} done on time` })
+      setNotice({ tone: 'success', text: `${title} done on time${ending}` })
     } else {
-      setNotice({ tone: 'success', text: `${title} done late · no reward` })
+      setNotice({ tone: 'success', text: `${title} done late · no reward${ending}` })
     }
   }
 
@@ -109,7 +119,8 @@ export function LiveWorkflowsView({
             <RunRow
               key={row.runId}
               row={row}
-              onComplete={(id, title) => void complete(id, title)}
+              now={now}
+              onComplete={(step, r) => void complete(step, r)}
             />
           ))}
         </ul>

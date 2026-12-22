@@ -35,12 +35,15 @@ describe('the sample source', () => {
     const { seen } = watch(createSampleSource({ clock: ManualClock.at(T0), latencyMs: 0 }))
     const rows = buildRows(seen.state as LiveState, T0)
     expect(rows.length).toBeGreaterThanOrEqual(4)
-    expect(rows.some((r) => r.overdue.length > 0)).toBe(true)
-    expect(rows.some((r) => r.current?.cue === 'early')).toBe(true)
-    expect(rows.some((r) => r.current?.cue === 'on_time')).toBe(true)
+    expect(rows.some((r) => r.overdueCount > 0)).toBe(true)
+    expect(rows.some((r) => r.current.cue === 'early')).toBe(true)
+    expect(rows.some((r) => r.current.cue === 'on_time')).toBe(true)
     expect(rows.some((r) => r.bankedMinutes > 0)).toBe(true)
     // One run times out within two minutes, so you can watch it leave the screen.
-    expect(rows.some((r) => r.runEndsInMs <= 2 * MINUTE_MS)).toBe(true)
+    expect(rows.some((r) => r.endsAt - T0 <= 2 * MINUTE_MS)).toBe(true)
+    // Every step state shows up in some run's dropdown.
+    const states = new Set(rows.flatMap((r) => r.steps.map((s) => s.state)))
+    expect([...states].sort()).toEqual(['current', 'done', 'locked', 'overdue'])
     // An upcoming workflow with no run yet, for the empty screen.
     expect(seen.state?.workflows.some((wf) => wf.nextStartAt > T0)).toBe(true)
   })
@@ -48,8 +51,8 @@ describe('the sample source', () => {
   it('completes a step: stamps the time, banks early minutes, and sends a new snapshot', async () => {
     const source = createSampleSource({ clock: ManualClock.at(T0), latencyMs: 0 })
     const { seen } = watch(source)
-    const row = buildRows(seen.state as LiveState, T0).find((r) => r.current?.cue === 'early')
-    const id = row?.current?.stepRunId as string
+    const row = buildRows(seen.state as LiveState, T0).find((r) => r.current.cue === 'early')
+    const id = row?.current.stepRunId as string
 
     const result = await source.completeStep(id)
 
@@ -66,7 +69,7 @@ describe('the sample source', () => {
   it('refuses a step that is already done, or unknown, and changes nothing', async () => {
     const source = createSampleSource({ clock: ManualClock.at(T0), latencyMs: 0 })
     const { seen } = watch(source)
-    const id = buildRows(seen.state as LiveState, T0)[0]?.current?.stepRunId as string
+    const id = buildRows(seen.state as LiveState, T0)[0]?.current.stepRunId as string
     await source.completeStep(id)
 
     const again = await source.completeStep(id)

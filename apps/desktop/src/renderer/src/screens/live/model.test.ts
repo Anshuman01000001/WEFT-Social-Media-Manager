@@ -1,6 +1,6 @@
 import type { LiveState, Run, Step, StepRun, Workflow } from '@weft/shared'
 import { describe, expect, it } from 'vitest'
-import { buildRows, formatBanked, formatCountdown, nextStart } from './model'
+import { buildRows, formatBanked, formatCountdown, formatMinutes, nextStart } from './model'
 
 const MIN = 60_000
 const HOUR = 60 * MIN
@@ -25,6 +25,13 @@ describe('formatCountdown - 2h05 · 42m · 0:45', () => {
     [-(HOUR + 2 * MIN), '-1h02'],
   ])('%i ms (overdue) reads %s', (ms, text) => {
     expect(formatCountdown(ms)).toBe(text)
+  })
+})
+
+describe('formatMinutes', () => {
+  it('reads minutes under an hour, hours above', () => {
+    expect(formatMinutes(3)).toBe('3 min')
+    expect(formatMinutes(90)).toBe('1h30')
   })
 })
 
@@ -117,51 +124,75 @@ describe('buildRows - one row per open run', () => {
     const [row] = buildRows(state, 10 * MIN)
     expect(row?.workflowName).toBe('Post a reel')
     expect(row?.color).toBe('#e11d48')
-    expect(row?.current?.title).toBe('Step 1 of r1')
-    expect(row?.current?.position).toBe(1)
+    expect(row?.current.title).toBe('Step 1 of r1')
+    expect(row?.current.position).toBe(1)
     expect(row?.stepCount).toBe(4)
-    expect(row?.current?.remainingMs).toBe(50 * MIN)
+    expect(row?.current.remainingMs).toBe(50 * MIN)
   })
 
   it('moves to the next step once one is completed', () => {
     const state = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60, 30], { 0: 20 * MIN })])
-    expect(buildRows(state, 25 * MIN)[0]?.current?.position).toBe(2)
+    expect(buildRows(state, 25 * MIN)[0]?.current.position).toBe(2)
   })
 
   it('cues green while done-now would be early, amber in the last 30%, at the exact edge', () => {
     // 60-minute step due at 60m: early while 18m or more are left.
     const state = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60, 30])])
-    expect(buildRows(state, 42 * MIN)[0]?.current?.cue).toBe('early')
-    expect(buildRows(state, 42 * MIN + 1)[0]?.current?.cue).toBe('on_time')
-    expect(buildRows(state, 60 * MIN)[0]?.current?.cue).toBe('on_time')
+    expect(buildRows(state, 42 * MIN)[0]?.current.cue).toBe('early')
+    expect(buildRows(state, 42 * MIN + 1)[0]?.current.cue).toBe('on_time')
+    expect(buildRows(state, 60 * MIN)[0]?.current.cue).toBe('on_time')
   })
 
   it('fills the ring with the share of the step still left, never more than full', () => {
     const state = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60, 30])])
-    expect(buildRows(state, 15 * MIN)[0]?.current?.fractionLeft).toBeCloseTo(0.75)
+    expect(buildRows(state, 15 * MIN)[0]?.current.fractionLeft).toBeCloseTo(0.75)
     // Step 2 became workable early (step 1 done at 5m): 85m left of a 30m step.
     const early = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60, 30], { 0: 5 * MIN })])
-    expect(buildRows(early, 5 * MIN)[0]?.current?.fractionLeft).toBe(1)
+    expect(buildRows(early, 5 * MIN)[0]?.current.fractionLeft).toBe(1)
   })
 
-  it('adds a chip for a step 1 ms past its deadline, not at it', () => {
+  it('counts a step as overdue 1 ms past its deadline, not at it, without blocking the next', () => {
     const state = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60, 30])])
-    expect(buildRows(state, 60 * MIN)[0]?.overdue).toEqual([])
+    expect(buildRows(state, 60 * MIN)[0]?.overdueCount).toBe(0)
     const [row] = buildRows(state, 60 * MIN + 1)
-    expect(row?.overdue).toEqual([
-      { stepRunId: 'r1-sr1', title: 'Step 1 of r1', position: 1, overdueMs: 1 },
-    ])
-    // The overdue step does not block: step 2 is current.
-    expect(row?.current?.position).toBe(2)
+    expect(row?.overdueCount).toBe(1)
+    expect(row?.steps[0]?.state).toBe('overdue')
+    expect(row?.current.position).toBe(2)
   })
 
-  it('counts down to the end of the run when only overdue steps are left', () => {
-    // Step 2 (the last) done early; step 1 overdue. The run ends at step 2's deadline (90m).
-    const state = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60, 30], { 1: 61 * MIN })])
-    const [row] = buildRows(state, 70 * MIN)
-    expect(row?.current).toBeNull()
-    expect(row?.runEndsInMs).toBe(20 * MIN)
-    expect(row?.overdue.map((c) => c.position)).toEqual([1])
+  it('marks every step: done (when, and how), current, overdue, locked (and when it opens)', () => {
+    // 4 steps of 60/30/30/30; step 1 done early at 20m; step 2 overdue at 91m; step 3 current.
+    const state = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60, 30, 30, 30], { 0: 20 * MIN })])
+    const steps = buildRows(state, 91 * MIN)[0]?.steps ?? []
+
+    expect(steps.map((s) => s.state)).toEqual(['done', 'overdue', 'current', 'locked'])
+    expect(steps[0]).toMatchObject({ completedAt: 20 * MIN, timing: 'early', bankedMinutes: 40 })
+    expect(steps[1]).toMatchObject({ remainingMs: -MIN, canComplete: true })
+    expect(steps[2]).toMatchObject({ remainingMs: 29 * MIN, canComplete: true, isLast: false })
+    expect(steps[3]).toMatchObject({
+      opensAt: 120 * MIN,
+      previousTitle: 'Step 3 of r1',
+      canComplete: false,
+      isLast: true,
+    })
+  })
+
+  it('gives the early window of the current step', () => {
+    // 60-minute step due at 60m: early until 42m.
+    const state = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60, 30])])
+    expect(buildRows(state, 0)[0]?.steps[0]?.earlyUntil).toBe(42 * MIN)
+  })
+
+  it('names the steps that will be missed if the last step is done now', () => {
+    // Step 1 overdue, step 2 (last) current.
+    const state = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60, 30])])
+    expect(buildRows(state, 61 * MIN)[0]?.steps[1]?.wouldMiss).toEqual(['Step 1 of r1'])
+    expect(buildRows(state, 61 * MIN)[0]?.steps[0]?.wouldMiss).toEqual([])
+  })
+
+  it('drops the run the moment its last step is done, even with an earlier step open', () => {
+    const state = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60, 30], { 1: 70 * MIN })])
+    expect(buildRows(state, 70 * MIN)).toEqual([])
   })
 
   it('adds up the banked minutes of the steps done early', () => {
@@ -170,7 +201,7 @@ describe('buildRows - one row per open run', () => {
     expect(buildRows(state, 25 * MIN)[0]?.bankedMinutes).toBe(40)
   })
 
-  it('drops a run the moment it ends: all steps done, or 1 ms past its last deadline', () => {
+  it('drops a run the moment it ends: last step done, or 1 ms past its last deadline', () => {
     const done = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60], { 0: 10 * MIN })])
     expect(buildRows(done, 11 * MIN)).toEqual([])
     const late = stateOf([reel], [runOf('r1', 'wf-reel', 0, [60])])

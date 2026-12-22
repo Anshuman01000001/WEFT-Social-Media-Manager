@@ -1,5 +1,5 @@
-import { ChevronDown } from 'lucide-react'
-import { useState, type JSX } from 'react'
+import { AlertCircle, Check, ChevronDown, CircleDot, Lock } from 'lucide-react'
+import { useId, useState, type JSX } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,158 +12,303 @@ import {
   AlertDialogTrigger,
 } from '../../components/ui/alert-dialog'
 import { Button } from '../../components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover'
+import { cn } from '../../lib/utils'
 import { Countdown } from './Countdown'
-import { formatBanked, formatCountdown, type LiveRow, type OverdueChip } from './model'
+import {
+  formatBanked,
+  formatClockTime,
+  formatCountdown,
+  formatMinutes,
+  type LiveRow,
+  type StepLine,
+} from './model'
+
+const TIMING_LABEL = { early: 'early', on_time: 'on time', late: 'late' } as const
 
 /**
- * One open run: the workflow's colour stripe, its name, the current step,
- * the ring, Done, and underneath any overdue chips and banked minutes.
+ * One open run. Collapsed: colour stripe, name, current step, the ring and
+ * the overdue count. Click to open the list of every step; click a step for
+ * its details, which is where a step is marked done.
  */
 export function RunRow({
   row,
+  now,
   onComplete,
 }: {
   row: LiveRow
-  onComplete: (stepRunId: string, title: string) => void
+  now: number
+  onComplete: (step: StepLine, row: LiveRow) => void
 }): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const listId = useId()
   const { current } = row
+
   return (
     <li
       aria-label={row.workflowName}
       data-color={row.color}
-      className="bg-card relative flex flex-col gap-2 overflow-hidden rounded-lg border py-3 pr-4 pl-5"
+      className="bg-card relative overflow-hidden rounded-lg border"
     >
       <span
         aria-hidden
         className="absolute inset-y-0 left-0 w-1.5"
         style={{ backgroundColor: row.color }}
       />
-      <div className="flex items-center gap-4">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen((o) => !o)}
+        className="hover:bg-accent/50 focus-visible:ring-ring/50 flex w-full items-center gap-4 py-3 pr-4 pl-5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+      >
         <span className="w-44 shrink-0 truncate font-medium">{row.workflowName}</span>
         <span className="min-w-0 flex-1 truncate text-sm">
-          {current ? (
-            <>
-              <span>{current.title}</span>{' '}
-              <span className="text-muted-foreground">
-                ({current.position}/{row.stepCount})
-              </span>
-            </>
-          ) : (
-            <span className="text-muted-foreground">Only overdue steps left</span>
-          )}
+          <span>{current.title}</span>{' '}
+          <span className="text-muted-foreground">
+            ({current.position}/{row.stepCount})
+          </span>
         </span>
-        {current ? (
-          <Countdown
-            ms={current.remainingMs}
-            fractionLeft={current.fractionLeft}
-            cue={current.cue}
-            label={`${formatCountdown(current.remainingMs)} left on ${current.title}`}
-          />
-        ) : (
-          <Countdown
-            ms={row.runEndsInMs}
-            fractionLeft={0}
-            cue="overdue"
-            label={`Run ends in ${formatCountdown(row.runEndsInMs)}`}
-          />
+        {row.bankedMinutes > 0 && (
+          <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+            {formatBanked(row.bankedMinutes)}
+          </span>
         )}
-        <div className="w-20 shrink-0 text-right">
-          {current && current.canComplete && (
-            <DoneButton
-              title={current.title}
-              detail={`${row.workflowName} · step ${current.position} of ${row.stepCount}.`}
-              onConfirm={() => onComplete(current.stepRunId, current.title)}
-            />
+        {row.overdueCount > 0 && (
+          <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
+            {row.overdueCount} overdue
+          </span>
+        )}
+        <Countdown
+          ms={current.remainingMs}
+          fractionLeft={current.fractionLeft}
+          cue={current.cue}
+          label={`${formatCountdown(current.remainingMs)} left on ${current.title}`}
+        />
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            'text-muted-foreground size-4 shrink-0 transition-transform',
+            open && 'rotate-180',
           )}
-        </div>
-      </div>
-      {(row.overdue.length > 0 || row.bankedMinutes > 0) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {row.overdue.map((chip) => (
-            <OverdueChipButton
-              key={chip.stepRunId}
-              chip={chip}
-              onComplete={() => onComplete(chip.stepRunId, chip.title)}
+        />
+      </button>
+
+      {open && (
+        <ol
+          id={listId}
+          aria-label={`Steps of ${row.workflowName}`}
+          className="flex flex-col gap-1 border-t py-2 pr-4 pl-5"
+        >
+          {row.steps.map((step) => (
+            <StepItem
+              key={step.stepRunId}
+              step={step}
+              row={row}
+              now={now}
+              onComplete={() => onComplete(step, row)}
             />
           ))}
-          {row.bankedMinutes > 0 && (
-            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-              {formatBanked(row.bankedMinutes)}
-            </span>
-          )}
+        </ol>
+      )}
+    </li>
+  )
+}
+
+const STATE_STYLE: Record<StepLine['state'], string> = {
+  done: 'text-muted-foreground',
+  current: 'bg-accent font-medium',
+  overdue: 'text-red-700 dark:text-red-400',
+  locked: 'text-muted-foreground opacity-70',
+}
+
+function StateIcon({ state }: { state: StepLine['state'] }): JSX.Element {
+  const props = { 'aria-hidden': true, className: 'size-4 shrink-0' }
+  if (state === 'done') return <Check {...props} />
+  if (state === 'current') return <CircleDot {...props} />
+  if (state === 'overdue') return <AlertCircle {...props} />
+  return <Lock {...props} />
+}
+
+/** The one-line status of a step in the list. */
+function statusText(step: StepLine): string {
+  switch (step.state) {
+    case 'done':
+      return `Done ${formatClockTime(step.completedAt ?? 0)} · ${TIMING_LABEL[step.timing ?? 'on_time']}`
+    case 'current':
+      return `Current · due ${formatClockTime(step.dueAt)}`
+    case 'overdue':
+      return `Overdue ${formatCountdown(-step.remainingMs)}`
+    case 'locked':
+      return `Locked · opens ${formatClockTime(step.opensAt ?? step.dueAt)} or when ${step.previousTitle} is done`
+  }
+}
+
+/** One step in a run's list. Click it for its details. */
+function StepItem({
+  step,
+  row,
+  now,
+  onComplete,
+}: {
+  step: StepLine
+  row: LiveRow
+  now: number
+  onComplete: () => void
+}): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const detailsId = useId()
+
+  return (
+    <li aria-current={step.state === 'current' ? 'step' : undefined}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={detailsId}
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          'hover:bg-accent/70 focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm outline-none focus-visible:ring-[3px]',
+          STATE_STYLE[step.state],
+        )}
+      >
+        <StateIcon state={step.state} />
+        <span className="w-40 shrink-0 truncate">
+          {step.position} {step.title}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs">{statusText(step)}</span>
+        <ChevronDown
+          aria-hidden
+          className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-180')}
+        />
+      </button>
+      {open && (
+        <div
+          id={detailsId}
+          role="region"
+          aria-label={`${step.title} details`}
+          className="text-muted-foreground mt-1 mb-2 ml-9 flex flex-col gap-1 rounded-md border px-3 py-2 text-sm"
+        >
+          <StepDetails step={step} row={row} now={now} onComplete={onComplete} />
         </div>
       )}
     </li>
   )
 }
 
-/** Done, behind a confirm dialog: the cloud stamps the time, and there is no undo. */
-function DoneButton({
-  title,
-  detail,
+function StepDetails({
+  step,
+  row,
+  now,
+  onComplete,
+}: {
+  step: StepLine
+  row: LiveRow
+  now: number
+  onComplete: () => void
+}): JSX.Element {
+  const estimate = `${formatMinutes(step.estimateMinutes)} estimate`
+  const due = formatClockTime(step.dueAt)
+
+  switch (step.state) {
+    case 'done':
+      return (
+        <>
+          <p className="text-foreground">
+            Done at {formatClockTime(step.completedAt ?? 0)} ·{' '}
+            {TIMING_LABEL[step.timing ?? 'on_time']}
+            {step.bankedMinutes > 0 && ` · ${formatBanked(step.bankedMinutes)}`}
+          </p>
+          <p>
+            Was due {due} · {estimate}
+          </p>
+        </>
+      )
+    case 'current':
+      return (
+        <>
+          <p className="text-foreground">
+            Due {due} · {formatCountdown(step.remainingMs)} left · {estimate}
+          </p>
+          <p>
+            {now <= step.earlyUntil
+              ? `Done by ${formatClockTime(step.earlyUntil)} counts as early.`
+              : 'Past the early window: done now counts as on time.'}
+          </p>
+          {step.canComplete && <CompleteButton step={step} row={row} onConfirm={onComplete} />}
+        </>
+      )
+    case 'overdue':
+      return (
+        <>
+          <p className="text-red-700 dark:text-red-400">
+            Was due {due} · overdue {formatCountdown(-step.remainingMs)} · {estimate}
+          </p>
+          <p>
+            Can still be done, without reward, until the run ends at {formatClockTime(row.endsAt)}.
+          </p>
+          {step.canComplete && <CompleteButton step={step} row={row} late onConfirm={onComplete} />}
+        </>
+      )
+    case 'locked':
+      return (
+        <>
+          <p className="text-foreground">
+            Opens at {formatClockTime(step.opensAt ?? step.dueAt)}, or as soon as{' '}
+            {step.previousTitle} is done.
+          </p>
+          <p>
+            Due {due} · {estimate}
+          </p>
+        </>
+      )
+  }
+}
+
+/** "A", "A and B", "A, B and C". */
+function listOf(titles: string[]): string {
+  if (titles.length <= 1) return titles.join('')
+  return `${titles.slice(0, -1).join(', ')} and ${titles[titles.length - 1]}`
+}
+
+/** Mark done, behind a confirm dialog: the cloud stamps the time, and there is no undo. */
+function CompleteButton({
+  step,
+  row,
+  late = false,
   onConfirm,
 }: {
-  title: string
-  detail: string
+  step: StepLine
+  row: LiveRow
+  late?: boolean
   onConfirm: () => void
 }): JSX.Element {
+  const label = late ? 'Mark done (late)' : 'Mark done'
+  const missed = step.wouldMiss
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button size="sm">Done</Button>
+        <Button size="sm" variant={late ? 'outline' : 'default'} className="mt-1 self-start">
+          {label}
+        </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Mark “{title}” as done?</AlertDialogTitle>
+          <AlertDialogTitle>
+            Mark “{step.title}” as done{late ? ' (late)' : ''}?
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {detail} The time is recorded when you confirm. It can't be undone.
+            {row.workflowName} · step {step.position} of {row.stepCount}. The time is recorded when
+            you confirm. It can't be undone.
+            {step.isLast && ' This is the last step: marking it done ends the run.'}
+            {step.isLast &&
+              missed.length > 0 &&
+              ` ${listOf(missed)} ${missed.length === 1 ? 'was' : 'were'} never done and will be recorded as missed.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>Mark done</AlertDialogAction>
+          <AlertDialogAction onClick={onConfirm}>{label}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  )
-}
-
-/** A red chip for an overdue step. Its popover completes the step late (no reward). */
-function OverdueChipButton({
-  chip,
-  onComplete,
-}: {
-  chip: OverdueChip
-  onComplete: () => void
-}): JSX.Element {
-  const [open, setOpen] = useState(false)
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700 outline-none focus-visible:ring-[3px] dark:bg-red-950 dark:text-red-300"
-        >
-          Step {chip.position} overdue
-          <ChevronDown className="size-3" aria-hidden />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="flex flex-col gap-3">
-        <p className="text-sm">
-          {chip.title} · overdue {formatCountdown(chip.overdueMs)}
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setOpen(false)
-            onComplete()
-          }}
-        >
-          Mark done (late)
-        </Button>
-      </PopoverContent>
-    </Popover>
   )
 }

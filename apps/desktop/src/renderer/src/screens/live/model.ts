@@ -18,30 +18,58 @@ import {
   type Step,
   type StepProgress,
   type StepRun,
+  type CompletionTiming,
 } from '@weft/shared'
 
 /** What finishing the current step right now would count as. Drives the ring colour. */
 export type Cue = 'early' | 'on_time'
 
+/** The ring on the collapsed row: the current step's countdown. */
 export interface CurrentStep {
   stepRunId: string
   title: string
   /** 1-based. */
   position: number
-  dueAt: number
-  estimateMinutes: number
   remainingMs: number
-  /** Share of the step's own time still left, 0..1. The ring. */
+  /** Share of the step's own time still left, 0..1. */
   fractionLeft: number
   cue: Cue
-  canComplete: boolean
 }
 
-export interface OverdueChip {
+/**
+ * done     - completed (when, and early / on time / late)
+ * current  - the step being counted down: the first not done whose deadline is still ahead
+ * overdue  - past its deadline, not done; can still be done, without reward, until the run ends
+ * locked   - not workable yet: the step before it is neither done nor past its deadline
+ */
+export type StepState = 'done' | 'current' | 'overdue' | 'locked'
+
+/** One step in a run's dropdown, with everything its details panel shows. */
+export interface StepLine {
   stepRunId: string
   title: string
+  /** 1-based. */
   position: number
-  overdueMs: number
+  state: StepState
+  estimateMinutes: number
+  dueAt: number
+  completedAt: number | null
+  /** How a done step went. Null until done. */
+  timing: CompletionTiming | null
+  /** Minutes banked by a step done early. */
+  bankedMinutes: number
+  /** Time to the deadline; negative once overdue. */
+  remainingMs: number
+  /** Done at or before this counts as early. */
+  earlyUntil: number
+  /** A locked step opens once the step before it passes this deadline (or is done). */
+  opensAt: number | null
+  previousTitle: string | null
+  canComplete: boolean
+  /** The last step: doing it ends the run. */
+  isLast: boolean
+  /** For the last step: the other steps never done, which doing it now would leave missed. */
+  wouldMiss: string[]
 }
 
 export interface LiveRow {
@@ -49,21 +77,18 @@ export interface LiveRow {
   workflowName: string
   color: string
   stepCount: number
-  /**
-   * The step being counted down: the first one not done whose deadline is
-   * still ahead. Null when only overdue steps are left.
-   */
-  current: CurrentStep | null
-  /** Overdue steps, oldest first. They can still be completed, without reward. */
-  overdue: OverdueChip[]
+  current: CurrentStep
+  /** Every step, in order. */
+  steps: StepLine[]
+  overdueCount: number
   bankedMinutes: number
-  /** Time until the run ends on its own (its last deadline). */
-  runEndsInMs: number
+  /** When the run ends on its own: its last deadline. */
+  endsAt: number
   /** Nearest deadline: the sort order. */
   sortKey: number
 }
 
-interface StepLine {
+interface Line {
   stepRun: StepRun
   step: Step
 }
@@ -77,7 +102,7 @@ export function buildRows(state: LiveState, now: number): LiveRow[] {
   const rows: LiveRow[] = []
   for (const run of state.runs) {
     const workflow = workflowsById.get(run.workflowId)
-    const lines: StepLine[] = state.stepRuns
+    const lines: Line[] = state.stepRuns
       .filter((sr) => sr.runId === run.id)
       .sort((a, b) => a.position - b.position)
       .flatMap((stepRun) => {
@@ -92,63 +117,95 @@ export function buildRows(state: LiveState, now: number): LiveRow[] {
     }))
     if (runOutcome(progress, now) !== 'running') continue
 
+    // While running there is always one: the last step is open and not yet due.
     const currentIndex = lines.findIndex(
       ({ stepRun }) => stepRun.completedAt === null && stepRun.dueAt >= now,
     )
     const currentLine = lines[currentIndex]
-    const lastDueAt = Math.max(...progress.map((p) => p.dueAt))
+    if (!currentLine) continue
+
+    const steps = lines.map((line, index) =>
+      toStepLine(line, index, lines, progress, currentIndex, now, threshold),
+    )
+    const endsAt = Math.max(...progress.map((p) => p.dueAt))
 
     rows.push({
       runId: run.id,
       workflowName: workflow.name,
       color: workflow.color,
       stepCount: lines.length,
-      current: currentLine
-        ? toCurrent(currentLine, canComplete(progress, currentIndex, now), now, threshold)
-        : null,
-      overdue: lines
-        .filter(({ stepRun }) => isOverdue(stepRun, now))
-        .map(({ stepRun, step }) => ({
-          stepRunId: stepRun.id,
-          title: step.title,
-          position: stepRun.position,
-          overdueMs: now - stepRun.dueAt,
-        })),
-      bankedMinutes: lines.reduce(
-        (sum, { stepRun, step }) =>
-          stepRun.completedAt === null
-            ? sum
-            : sum +
-              earlyMinutes(stepRun.completedAt, stepRun.dueAt, step.estimateMinutes, threshold),
-        0,
-      ),
-      runEndsInMs: lastDueAt - now,
-      sortKey: nextDeadline(progress, now) ?? lastDueAt,
+      current: toCurrent(currentLine, now, threshold),
+      steps,
+      overdueCount: steps.filter((s) => s.state === 'overdue').length,
+      bankedMinutes: steps.reduce((sum, s) => sum + s.bankedMinutes, 0),
+      endsAt,
+      sortKey: nextDeadline(progress, now) ?? endsAt,
     })
   }
 
   return rows.sort((a, b) => a.sortKey - b.sortKey || a.workflowName.localeCompare(b.workflowName))
 }
 
-function toCurrent(
-  { stepRun, step }: StepLine,
-  completable: boolean,
-  now: number,
-  threshold: number,
-): CurrentStep {
+function toCurrent({ stepRun, step }: Line, now: number, threshold: number): CurrentStep {
   const remainingMs = stepRun.dueAt - now
-  const stepMs = step.estimateMinutes * MINUTE_MS
   return {
     stepRunId: stepRun.id,
     title: step.title,
     position: stepRun.position,
-    dueAt: stepRun.dueAt,
-    estimateMinutes: step.estimateMinutes,
     remainingMs,
-    fractionLeft: Math.min(1, Math.max(0, remainingMs / stepMs)),
+    fractionLeft: Math.min(1, Math.max(0, remainingMs / (step.estimateMinutes * MINUTE_MS))),
     // Still ahead of its deadline, so this is never 'late'.
     cue: classifyCompletion(now, stepRun.dueAt, step.estimateMinutes, threshold) as Cue,
-    canComplete: completable,
+  }
+}
+
+function toStepLine(
+  { stepRun, step }: Line,
+  index: number,
+  lines: readonly Line[],
+  progress: readonly StepProgress[],
+  currentIndex: number,
+  now: number,
+  threshold: number,
+): StepLine {
+  const done = stepRun.completedAt !== null
+  const state: StepState = done
+    ? 'done'
+    : isOverdue(stepRun, now)
+      ? 'overdue'
+      : index === currentIndex
+        ? 'current'
+        : 'locked'
+  const previous = lines[index - 1]
+  const isLast = index === lines.length - 1
+
+  return {
+    stepRunId: stepRun.id,
+    title: step.title,
+    position: stepRun.position,
+    state,
+    estimateMinutes: step.estimateMinutes,
+    dueAt: stepRun.dueAt,
+    completedAt: stepRun.completedAt,
+    timing:
+      stepRun.completedAt === null
+        ? null
+        : classifyCompletion(stepRun.completedAt, stepRun.dueAt, step.estimateMinutes, threshold),
+    bankedMinutes:
+      stepRun.completedAt === null
+        ? 0
+        : earlyMinutes(stepRun.completedAt, stepRun.dueAt, step.estimateMinutes, threshold),
+    remainingMs: stepRun.dueAt - now,
+    earlyUntil: stepRun.dueAt - threshold * step.estimateMinutes * MINUTE_MS,
+    opensAt: state === 'locked' && previous ? previous.stepRun.dueAt : null,
+    previousTitle: previous ? previous.step.title : null,
+    canComplete: canComplete(progress, index, now),
+    isLast,
+    wouldMiss: isLast
+      ? lines
+          .filter((line, i) => i !== index && line.stepRun.completedAt === null)
+          .map((line) => line.step.title)
+      : [],
   }
 }
 
@@ -180,8 +237,24 @@ export function formatCountdown(ms: number): string {
   return `0:${pad2(totalSeconds)}`
 }
 
+/** `3 min`, or `1h30` from an hour up. */
+export function formatMinutes(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`
+  return `${Math.floor(minutes / 60)}h${pad2(minutes % 60)}`
+}
+
 /** `+12 min banked`, or `+1h05 banked` from an hour up. */
 export function formatBanked(minutes: number): string {
-  if (minutes < 60) return `+${minutes} min banked`
-  return `+${Math.floor(minutes / 60)}h${pad2(minutes % 60)} banked`
+  return `+${formatMinutes(minutes)} banked`
+}
+
+const clockTime = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** A time of day, 24-hour (`14:05`). The 12/24-hour setting arrives with KAN-49. */
+export function formatClockTime(ms: number): string {
+  return clockTime.format(ms)
 }
