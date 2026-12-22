@@ -4,9 +4,13 @@
  */
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
+import { MotionGlobalConfig } from 'motion/react'
 import { afterEach } from 'vitest'
 
 afterEach(() => cleanup())
+
+// Motion's animations finish instantly in tests: they check what is shown, not the tween.
+MotionGlobalConfig.skipAnimations = true
 
 class ResizeObserverStub {
   observe(): void {}
