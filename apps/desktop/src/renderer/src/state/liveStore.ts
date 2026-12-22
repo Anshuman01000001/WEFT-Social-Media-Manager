@@ -1,4 +1,12 @@
-import type { CompleteStepResult, Connection, LiveState } from '@weft/shared'
+import type {
+  CompleteStepResult,
+  Connection,
+  LiveState,
+  SaveWorkflowResult,
+  WorkflowDraft,
+  WriteFailure,
+  WriteResult,
+} from '@weft/shared'
 import { create } from 'zustand'
 import type { StateSource } from './source'
 
@@ -27,12 +35,14 @@ export function connectSource(source: StateSource): () => void {
   })
 }
 
-/** Complete a step through whichever source is connected. Always answers; never throws. */
-export async function completeStep(stepRunId: string): Promise<CompleteStepResult> {
+/** Run a write on whichever source is connected. Always answers; never throws. */
+async function write<T>(
+  run: (source: StateSource) => Promise<T | WriteFailure>,
+): Promise<T | WriteFailure> {
   const { source } = useLiveStore.getState()
   if (!source) return { ok: false, reason: 'error', message: 'No data source is connected' }
   try {
-    return await source.completeStep(stepRunId)
+    return await run(source)
   } catch (error) {
     return {
       ok: false,
@@ -40,6 +50,26 @@ export async function completeStep(stepRunId: string): Promise<CompleteStepResul
       message: error instanceof Error ? error.message : String(error),
     }
   }
+}
+
+/** Complete a step through whichever source is connected. Always answers; never throws. */
+export function completeStep(stepRunId: string): Promise<CompleteStepResult> {
+  return write((source) => source.completeStep(stepRunId))
+}
+
+/** Save a new workflow or an edit. Always answers; never throws. */
+export function saveWorkflow(draft: WorkflowDraft): Promise<SaveWorkflowResult> {
+  return write((source) => source.saveWorkflow(draft))
+}
+
+/** Delete (archive) a workflow. Always answers; never throws. */
+export function deleteWorkflow(workflowId: string): Promise<WriteResult> {
+  return write((source) => source.deleteWorkflow(workflowId))
+}
+
+/** Undo a delete. Always answers; never throws. */
+export function restoreWorkflow(workflowId: string): Promise<WriteResult> {
+  return write((source) => source.restoreWorkflow(workflowId))
 }
 
 /** Back to empty. For tests. */

@@ -1,10 +1,11 @@
-import type { CompleteStepResult, Connection, LiveState } from '@weft/shared'
+import type { CompleteStepResult, Connection, LiveState, WriteFailure } from '@weft/shared'
 import { describe, expect, it, vi } from 'vitest'
 import type { WeftStateApi } from '../../../preload/index.d'
 import { createCloudSource } from './cloudSource'
 
 const snapshot = { generatedAt: 1 } as LiveState
 const live: Connection = { status: 'live', lastSyncAt: 1 }
+const offline: WriteFailure = { ok: false, reason: 'offline', message: 'not connected' }
 
 /** A stand-in for window.weft.state that tests can push through. */
 function fakeBridge(initial: LiveState | null) {
@@ -27,6 +28,9 @@ function fakeBridge(initial: LiveState | null) {
       reason: 'offline',
       message: 'not connected',
     })),
+    saveWorkflow: vi.fn(async () => offline),
+    deleteWorkflow: vi.fn(async () => offline),
+    restoreWorkflow: vi.fn(async () => offline),
   }
   return {
     bridge,

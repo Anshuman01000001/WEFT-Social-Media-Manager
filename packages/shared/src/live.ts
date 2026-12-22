@@ -17,9 +17,12 @@ export interface LiveState {
   clock: ClockConfig
   /** When the worker produced this snapshot, on that clock. */
   generatedAt: number
-  /** Every workflow, active or not (the empty state shows the next start). */
+  /**
+   * Every workflow not deleted, active or paused, plus any deleted one whose
+   * run is still open (so the Live screen can still draw that run).
+   */
   workflows: Workflow[]
-  /** The steps of those workflows. */
+  /** The current steps of those workflows. Runs read their own copies (`StepRun.title`). */
   steps: Step[]
   /**
    * Every run the worker still has as `running`. The app hides a run the
@@ -32,6 +35,19 @@ export interface LiveState {
   settings: Settings
 }
 
+/** Why a write didn't happen. Nothing was changed. */
+export interface WriteFailure {
+  ok: false
+  /**
+   * offline  - the request never reached the worker
+   * rejected - the worker refused it (run ended, step not workable, invalid draft…)
+   * error    - anything else
+   */
+  reason: 'offline' | 'rejected' | 'error'
+  /** Plain words, shown to the user as is. */
+  message: string
+}
+
 /** The answer to `POST /step-runs/:id/complete`, as the app sees it. */
 export type CompleteStepResult =
   | {
@@ -39,17 +55,17 @@ export type CompleteStepResult =
       /** The step run as saved: `completedAt` stamped by the worker, `earlyMinutes` set. */
       stepRun: StepRun
     }
-  | {
-      ok: false
-      /**
-       * offline  - the request never reached the worker
-       * rejected - the worker refused it (run ended, step not workable, already done)
-       * error    - anything else
-       */
-      reason: 'offline' | 'rejected' | 'error'
-      /** Plain words, shown to the user as is. */
-      message: string
-    }
+  | WriteFailure
+
+/**
+ * The answer to saving a workflow (`POST /workflows` for a new one,
+ * `PUT /workflows/:id` for an edit; KAN-53). The worker checks the draft with
+ * `checkDraft` again and writes the change log with `describeChanges`.
+ */
+export type SaveWorkflowResult = { ok: true; workflowId: string } | WriteFailure
+
+/** The answer to deleting (archiving) or restoring a workflow. */
+export type WriteResult = { ok: true } | WriteFailure
 
 /** Whether the app is in touch with the worker. */
 export type Connection =

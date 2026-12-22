@@ -17,6 +17,9 @@ function sourceAnswering(result: CompleteStepResult | Error): StateSource {
       if (result instanceof Error) throw result
       return result
     },
+    saveWorkflow: async () => ({ ok: false, reason: 'error', message: 'not used here' }),
+    deleteWorkflow: async () => ({ ok: false, reason: 'error', message: 'not used here' }),
+    restoreWorkflow: async () => ({ ok: false, reason: 'error', message: 'not used here' }),
   }
 }
 

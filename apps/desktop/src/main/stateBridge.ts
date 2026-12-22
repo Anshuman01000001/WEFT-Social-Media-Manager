@@ -1,4 +1,13 @@
-import type { CompleteStepResult, Connection, LiveState, StateSourceKind } from '@weft/shared'
+import type {
+  CompleteStepResult,
+  Connection,
+  LiveState,
+  SaveWorkflowResult,
+  StateSourceKind,
+  WorkflowDraft,
+  WriteFailure,
+  WriteResult,
+} from '@weft/shared'
 import { ipcMain, type BrowserWindow } from 'electron'
 import { STATE_CHANNELS } from './channels'
 
@@ -15,6 +24,11 @@ import { STATE_CHANNELS } from './channels'
  *      call `publishConnection({ status: 'offline', lastSyncAt, message })`.
  *   2. Replace `completeStep` below with `POST /step-runs/:id/complete`,
  *      then poll at once so every screen sees the change.
+ *   3. Replace the workflow handlers with `POST /workflows` (new),
+ *      `PUT /workflows/:id` (edit), `DELETE /workflows/:id` (archive) and
+ *      `POST /workflows/:id/restore`. The worker checks the draft with
+ *      `checkDraft` and writes the change log with `describeChanges`, both
+ *      from @weft/shared. Then poll at once.
  *
  * Until then it answers "not connected", which is also what the screens show
  * when you start the app with WEFT_STATE_SOURCE=cloud.
@@ -41,14 +55,30 @@ export function registerStateBridge(
   ipcMain.handle(STATE_CHANNELS.getState, () => lastState)
   ipcMain.handle(STATE_CHANNELS.getConnection, () => connection)
 
+  const notConnected: WriteFailure = {
+    ok: false,
+    reason: 'offline',
+    message: "The app isn't connected to the cloud yet",
+  }
+
   // KAN-53: replace with POST /step-runs/:id/complete.
   ipcMain.handle(
     STATE_CHANNELS.completeStep,
-    async (_event, _stepRunId: string): Promise<CompleteStepResult> => ({
-      ok: false,
-      reason: 'offline',
-      message: "The app isn't connected to the cloud yet",
-    }),
+    async (_event, _stepRunId: string): Promise<CompleteStepResult> => notConnected,
+  )
+  // KAN-53: replace with POST /workflows or PUT /workflows/:id.
+  ipcMain.handle(
+    STATE_CHANNELS.saveWorkflow,
+    async (_event, _draft: WorkflowDraft): Promise<SaveWorkflowResult> => notConnected,
+  )
+  // KAN-53: replace with DELETE /workflows/:id and POST /workflows/:id/restore.
+  ipcMain.handle(
+    STATE_CHANNELS.deleteWorkflow,
+    async (_event, _workflowId: string): Promise<WriteResult> => notConnected,
+  )
+  ipcMain.handle(
+    STATE_CHANNELS.restoreWorkflow,
+    async (_event, _workflowId: string): Promise<WriteResult> => notConnected,
   )
 
   return {

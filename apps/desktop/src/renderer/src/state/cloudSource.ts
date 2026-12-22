@@ -29,5 +29,8 @@ export function createCloudSource(bridge: WeftStateApi): StateSource {
       }
     },
     completeStep: (stepRunId) => bridge.completeStep(stepRunId),
+    saveWorkflow: (draft) => bridge.saveWorkflow(draft),
+    deleteWorkflow: (workflowId) => bridge.deleteWorkflow(workflowId),
+    restoreWorkflow: (workflowId) => bridge.restoreWorkflow(workflowId),
   }
 }

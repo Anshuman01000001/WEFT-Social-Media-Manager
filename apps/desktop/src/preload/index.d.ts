@@ -5,7 +5,15 @@
  * `window.weft` looks like, matching the `contextBridge.exposeInMainWorld`
  * call in `index.ts`.
  */
-import type { CompleteStepResult, Connection, LiveState, StateSourceKind } from '@weft/shared'
+import type {
+  CompleteStepResult,
+  Connection,
+  LiveState,
+  SaveWorkflowResult,
+  StateSourceKind,
+  WorkflowDraft,
+  WriteResult,
+} from '@weft/shared'
 
 /** The live state, through the main process (see main/stateBridge.ts). */
 export interface WeftStateApi {
@@ -20,6 +28,12 @@ export interface WeftStateApi {
   onConnection(listener: (connection: Connection) => void): () => void
   /** Complete a step run. The cloud stamps the time; there is no undo. */
   completeStep(stepRunId: string): Promise<CompleteStepResult>
+  /** Save a new workflow or an edit. */
+  saveWorkflow(draft: WorkflowDraft): Promise<SaveWorkflowResult>
+  /** Archive a workflow. */
+  deleteWorkflow(workflowId: string): Promise<WriteResult>
+  /** Undo a delete. */
+  restoreWorkflow(workflowId: string): Promise<WriteResult>
 }
 
 export interface WeftApi {

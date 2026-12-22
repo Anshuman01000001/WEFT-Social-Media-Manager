@@ -1,4 +1,12 @@
-import type { CompleteStepResult, Connection, LiveState, StateSourceKind } from '@weft/shared'
+import type {
+  CompleteStepResult,
+  Connection,
+  LiveState,
+  SaveWorkflowResult,
+  StateSourceKind,
+  WorkflowDraft,
+  WriteResult,
+} from '@weft/shared'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { STATE_CHANNELS } from '../main/channels'
 import type { WeftApi } from './index.d'
@@ -30,6 +38,12 @@ const api: WeftApi = {
     onConnection: (listener) => listen<Connection>(STATE_CHANNELS.connection, listener),
     completeStep: (stepRunId) =>
       ipcRenderer.invoke(STATE_CHANNELS.completeStep, stepRunId) as Promise<CompleteStepResult>,
+    saveWorkflow: (draft: WorkflowDraft) =>
+      ipcRenderer.invoke(STATE_CHANNELS.saveWorkflow, draft) as Promise<SaveWorkflowResult>,
+    deleteWorkflow: (workflowId: string) =>
+      ipcRenderer.invoke(STATE_CHANNELS.deleteWorkflow, workflowId) as Promise<WriteResult>,
+    restoreWorkflow: (workflowId: string) =>
+      ipcRenderer.invoke(STATE_CHANNELS.restoreWorkflow, workflowId) as Promise<WriteResult>,
   },
 }
 

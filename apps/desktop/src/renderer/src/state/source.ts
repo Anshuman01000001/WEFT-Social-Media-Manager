@@ -1,4 +1,12 @@
-import type { CompleteStepResult, Connection, LiveState, StateSourceKind } from '@weft/shared'
+import type {
+  CompleteStepResult,
+  Connection,
+  LiveState,
+  SaveWorkflowResult,
+  StateSourceKind,
+  WorkflowDraft,
+  WriteResult,
+} from '@weft/shared'
 
 /**
  * Where the screens get their data. One interface, two implementations:
@@ -18,6 +26,12 @@ export interface StateSource {
   subscribe(listener: StateListener): () => void
   /** Complete a step run. Never throws for an expected failure: it answers `ok: false`. */
   completeStep(stepRunId: string): Promise<CompleteStepResult>
+  /** Save a new workflow (draft id null) or an edit. Checked again on the other side. */
+  saveWorkflow(draft: WorkflowDraft): Promise<SaveWorkflowResult>
+  /** Delete a workflow: archives it (history kept, never starts again). */
+  deleteWorkflow(workflowId: string): Promise<WriteResult>
+  /** Undo a delete. */
+  restoreWorkflow(workflowId: string): Promise<WriteResult>
 }
 
 export interface StateListener {

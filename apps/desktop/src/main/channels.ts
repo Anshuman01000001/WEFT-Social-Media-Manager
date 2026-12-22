@@ -16,4 +16,10 @@ export const STATE_CHANNELS = {
   connection: 'weft:connection',
   /** invoke(stepRunId) -> CompleteStepResult */
   completeStep: 'weft:step:complete',
+  /** invoke(WorkflowDraft) -> SaveWorkflowResult */
+  saveWorkflow: 'weft:workflow:save',
+  /** invoke(workflowId) -> WriteResult: archive */
+  deleteWorkflow: 'weft:workflow:delete',
+  /** invoke(workflowId) -> WriteResult: undo a delete */
+  restoreWorkflow: 'weft:workflow:restore',
 } as const

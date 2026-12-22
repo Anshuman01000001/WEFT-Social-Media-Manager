@@ -125,8 +125,7 @@ export function LiveWorkflowsView({
       setNotice({ tone: 'error', text: `Couldn't save: ${result.message}. Nothing was changed.` })
       return
     }
-    const { completedAt, dueAt, stepId } = result.stepRun
-    const estimate = state?.steps.find((s) => s.id === stepId)?.estimateMinutes ?? 0
+    const { completedAt, dueAt, estimateMinutes: estimate } = result.stepRun
     const threshold = state?.settings.rewardThresholdRatio
     const at = completedAt ?? now
     const timing = classifyCompletion(at, dueAt, estimate, threshold)

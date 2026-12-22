@@ -87,3 +87,85 @@ describe('the sample source', () => {
     expect(seen.states).toBe(1)
   })
 })
+
+describe('saving, deleting and restoring workflows (as the worker will, KAN-53)', () => {
+  function fresh() {
+    const source = createSampleSource({ clock: ManualClock.at(T0), latencyMs: 0 })
+    return { source, ...watch(source) }
+  }
+
+  it('edits only change the next run: an open run keeps its own copy of its steps', async () => {
+    const { source, seen } = fresh()
+    const reel = seen.state?.workflows.find(
+      (wf) => wf.id === 'wf-reel',
+    ) as LiveState['workflows'][number]
+    const result = await source.saveWorkflow({
+      id: reel.id,
+      name: reel.name,
+      color: reel.color,
+      icon: reel.icon,
+      tag: reel.tag,
+      isActive: true,
+      nextStartAt: reel.nextStartAt,
+      loopIntervalMinutes: reel.loopIntervalMinutes,
+      // Edit renamed, Film removed.
+      steps: [
+        { id: 'wf-reel-step-2', title: 'Cut', estimateMinutes: 3 },
+        { id: 'wf-reel-step-3', title: 'Caption', estimateMinutes: 2 },
+        { id: 'wf-reel-step-4', title: 'Publish', estimateMinutes: 3 },
+      ],
+    })
+    expect(result).toEqual({ ok: true, workflowId: 'wf-reel' })
+    const titles = (seen.state?.steps ?? [])
+      .filter((s) => s.workflowId === 'wf-reel')
+      .map((s) => s.title)
+    expect(titles).toEqual(['Cut', 'Caption', 'Publish'])
+    // The open run still has Film and Edit.
+    const runRow = buildRows(seen.state as LiveState, T0).find(
+      (r) => r.workflowName === 'Post a reel',
+    )
+    expect(runRow?.steps.map((s) => s.title)).toEqual(['Film', 'Edit', 'Caption', 'Publish'])
+    expect(source.changes().map((c) => c.kind)).toEqual(['step_removed', 'step_renamed'])
+  })
+
+  it('refuses a draft the shared rules refuse, and changes nothing', async () => {
+    const { source, seen } = fresh()
+    const before = seen.states
+    const result = await source.saveWorkflow({
+      id: null,
+      name: 'Too tight',
+      color: '#e11d48',
+      icon: 'calendar',
+      tag: null,
+      isActive: true,
+      nextStartAt: T0 + 60 * MINUTE_MS,
+      loopIntervalMinutes: 30,
+      steps: [{ id: null, title: 'Long step', estimateMinutes: 45 }],
+    })
+    expect(result).toMatchObject({ ok: false, reason: 'rejected' })
+    expect(seen.states).toBe(before)
+    expect(source.changes()).toEqual([])
+  })
+
+  it('a delete archives: hidden from the list, but a run already open stays on Live until it ends', async () => {
+    const { source, seen } = fresh()
+    await source.deleteWorkflow('wf-stats')
+    expect(seen.state?.workflows.some((wf) => wf.id === 'wf-stats')).toBe(false)
+
+    // Post a reel has an open run: it stays in the snapshot, marked deleted.
+    await source.deleteWorkflow('wf-reel')
+    const reel = seen.state?.workflows.find((wf) => wf.id === 'wf-reel')
+    expect(reel?.deletedAt).toBe(T0)
+    expect(
+      buildRows(seen.state as LiveState, T0).some((r) => r.workflowName === 'Post a reel'),
+    ).toBe(true)
+
+    await source.restoreWorkflow('wf-stats')
+    expect(seen.state?.workflows.find((wf) => wf.id === 'wf-stats')?.deletedAt).toBeNull()
+    expect(source.changes().map((c) => c.kind)).toEqual([
+      'workflow_deleted',
+      'workflow_deleted',
+      'workflow_restored',
+    ])
+  })
+})

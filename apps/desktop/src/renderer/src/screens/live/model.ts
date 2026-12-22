@@ -90,13 +90,17 @@ export interface LiveRow {
 
 interface Line {
   stepRun: StepRun
-  step: Step
+  /** The run's own copy of its step, taken when the run opened. */
+  step: Pick<Step, 'title' | 'estimateMinutes'>
 }
 
-/** The open runs, nearest deadline first. A run drops out the moment it ends. */
+/**
+ * The open runs, nearest deadline first. A run drops out the moment it ends.
+ * Steps are read from the run's own copies, so editing a workflow never
+ * changes a run already open.
+ */
 export function buildRows(state: LiveState, now: number): LiveRow[] {
   const threshold = state.settings.rewardThresholdRatio
-  const stepsById = new Map(state.steps.map((step) => [step.id, step]))
   const workflowsById = new Map(state.workflows.map((wf) => [wf.id, wf]))
 
   const rows: LiveRow[] = []
@@ -105,10 +109,10 @@ export function buildRows(state: LiveState, now: number): LiveRow[] {
     const lines: Line[] = state.stepRuns
       .filter((sr) => sr.runId === run.id)
       .sort((a, b) => a.position - b.position)
-      .flatMap((stepRun) => {
-        const step = stepsById.get(stepRun.stepId)
-        return step ? [{ stepRun, step }] : []
-      })
+      .map((stepRun) => ({
+        stepRun,
+        step: { title: stepRun.title, estimateMinutes: stepRun.estimateMinutes },
+      }))
     if (!workflow || lines.length === 0) continue
 
     const progress: StepProgress[] = lines.map(({ stepRun }) => ({
