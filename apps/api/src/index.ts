@@ -1,3 +1,4 @@
+import { clockConfigFrom, clockFor } from './clock'
 import type { Env } from './env'
 
 /**
@@ -10,11 +11,19 @@ import type { Env } from './env'
  * The worker is the only writer. The desktop app is a client.
  */
 export default {
-  async fetch(request: Request, _env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
 
     if (request.method === 'GET' && url.pathname === '/health') {
       return Response.json({ ok: true, service: 'weft-worker' })
+    }
+
+    // The clock the worker runs on, so the app draws countdowns on the same
+    // one: { scale, origin, now }. Real time unless demo mode is on.
+    if (request.method === 'GET' && url.pathname === '/clock') {
+      const config = clockConfigFrom(env)
+      const now = clockFor(env).now()
+      return Response.json({ ...config, now }, { headers: { 'cache-control': 'no-store' } })
     }
 
     return new Response('Not found', { status: 404 })

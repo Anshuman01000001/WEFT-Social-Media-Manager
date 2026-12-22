@@ -20,3 +20,26 @@ migrations_dir = "migrations"
 
 [observability]
 enabled = true
+
+# ---------------------------------------------------------------------------
+# Demo mode: development only, on your own machine. Never deployed.
+#
+# Start it with `pnpm dev:demo` (see README). That runs `wrangler dev --env
+# demo` locally, with demo time starting at the moment you launch it and
+# running DEMO_TIME_SCALE times faster than real time (60: 1 minute = 1 hour).
+#
+# Nothing here reaches Cloudflare. A test fails if a DEMO_ setting appears
+# anywhere outside [env.demo], so the deployed worker always runs on real time.
+# ---------------------------------------------------------------------------
+[env.demo]
+
+[env.demo.vars]
+DEMO_TIME_SCALE = "60"
+
+# Its own local database, so a demo never mixes with normal development data.
+# `pnpm dev:demo` wipes it (and only it) on every start.
+[[env.demo.d1_databases]]
+binding = "DB"
+database_name = "weft-demo"
+database_id = "00000000-0000-0000-0000-0000000de300"
+migrations_dir = "migrations"

@@ -1,17 +1,12 @@
+import { MotionConfig } from 'motion/react'
 import type { JSX } from 'react'
+import { Shell } from './app/Shell'
 
-/**
- * A placeholder screen.
- *
- * The real screens arrive with the worker's API. This one exists so the
- * scaffold boots, and so there is something on screen that proves the
- * renderer build works.
- */
 export function App(): JSX.Element {
+  // Animations follow the OS "reduce motion" setting: fades stay, movement goes.
   return (
-    <main className="app">
-      <h1>WEFT</h1>
-      <p>The foundation is in place. The screens are not built yet.</p>
-    </main>
+    <MotionConfig reducedMotion="user">
+      <Shell />
+    </MotionConfig>
   )
 }

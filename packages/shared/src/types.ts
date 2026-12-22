@@ -7,8 +7,14 @@
  * All timestamps are epoch milliseconds in UTC.
  */
 
-/** How far along a run is. */
-export type RunStatus = 'open' | 'completed' | 'missed'
+/**
+ * How far along a run is.
+ *
+ * - `running`   - at least one step is still open
+ * - `completed` - the last step was done (a pass; earlier steps never done count as missed)
+ * - `timed_out` - the run ended on its own at its last deadline (a fail)
+ */
+export type RunStatus = 'running' | 'completed' | 'timed_out'
 
 /** Where a single step of a run has got to. */
 export type StepRunStatus = 'pending' | 'active' | 'overdue' | 'completed'
@@ -49,6 +55,15 @@ export interface Run {
   startedAt: number
   endedAt: number | null
   status: RunStatus
+  /**
+   * The "network recovery" mark: null on a run that opened on time. Set by
+   * the tick from `recoveryFor()` when it opened the run late.
+   */
+  recoveredLateMs: number | null
+  /** Older slots skipped before this run opened. Null unless recovered. */
+  skippedSlots: number | null
+  /** The 1-based step position the system picked up at. Null unless recovered, or when every deadline had passed. */
+  pickupPosition: number | null
 }
 
 export interface StepRun {
@@ -70,7 +85,5 @@ export interface Settings {
   recipientEmail: string
   /** A step counts as early when it beats its deadline by this fraction. */
   rewardThresholdRatio: number
-  /** Real minutes per simulated hour in demo mode. 60 is normal time. */
-  demoTimeScale: number
   launchAtLogin: boolean
 }

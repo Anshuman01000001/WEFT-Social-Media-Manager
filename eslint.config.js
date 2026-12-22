@@ -44,6 +44,15 @@ export default tseslint.config(
   },
 
   {
+    // Small Node scripts, such as the demo launcher.
+    files: ['**/scripts/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      globals: { ...globals.node },
+    },
+  },
+
+  {
     // The renderer runs in a browser context.
     files: ['apps/desktop/src/renderer/**/*.{ts,tsx}'],
     languageOptions: {
