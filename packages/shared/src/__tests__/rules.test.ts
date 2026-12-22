@@ -12,6 +12,7 @@ import {
   isRepeatIntervalValid,
   isShortBurst,
   isWorkable,
+  missedSteps,
   nextDeadline,
   recoveryFor,
   recoveryGraceFor,
@@ -243,6 +244,18 @@ describe('runOutcome and runEndedAt', () => {
     expect(runOutcome(steps, 10 * HOUR)).toBe('completed')
   })
 
+  it('is completed the moment the last step is done, even with an earlier step still open', () => {
+    // Step 2 never done (overdue at 2h); the last step done at 2h30.
+    const steps = progress(dueAts, [10 * MIN, null, 150 * MIN])
+    expect(runOutcome(steps, 150 * MIN)).toBe('completed')
+    expect(runEndedAt(steps, 150 * MIN)).toBe(150 * MIN)
+  })
+
+  it('keeps running while earlier steps are done but the last one is not', () => {
+    const steps = progress(dueAts, [10 * MIN, 50 * MIN, null])
+    expect(runOutcome(steps, 2 * HOUR)).toBe('running')
+  })
+
   it('refuses a run with no steps', () => {
     expect(() => runOutcome([], 0)).toThrow(RangeError)
   })
@@ -277,6 +290,31 @@ describe('canComplete', () => {
   it('refuses everything once the run has timed out', () => {
     const steps = progress(dueAts, [10 * MIN, null, null])
     expect(canComplete(steps, 1, 3 * HOUR + 1)).toBe(false)
+  })
+
+  it('refuses an overdue step once the last step has ended the run', () => {
+    const steps = progress(dueAts, [10 * MIN, null, 150 * MIN])
+    expect(canComplete(steps, 1, 150 * MIN + 1)).toBe(false)
+  })
+})
+
+describe('missedSteps - steps a run ended without', () => {
+  const dueAts = [1 * HOUR, 2 * HOUR, 3 * HOUR]
+
+  it('is empty while the run is still going, even with an overdue step', () => {
+    expect(missedSteps(progress(dueAts, [null, null, null]), 2 * HOUR)).toEqual([])
+  })
+
+  it('lists the steps never done when the last step completed the run', () => {
+    expect(missedSteps(progress(dueAts, [10 * MIN, null, 150 * MIN]), 150 * MIN)).toEqual([1])
+  })
+
+  it('lists the steps never done when the run timed out', () => {
+    expect(missedSteps(progress(dueAts, [10 * MIN, null, null]), 3 * HOUR + 1)).toEqual([1, 2])
+  })
+
+  it('is empty when every step was done', () => {
+    expect(missedSteps(progress(dueAts, [1, 2, 3]), 10 * HOUR)).toEqual([])
   })
 })
 
@@ -341,9 +379,13 @@ describe('nextDeadline - the Now screen sort key', () => {
     expect(nextDeadline(progress(dueAts), 1 * HOUR + 1)).toBe(2 * HOUR)
   })
 
-  it('falls back to the end of the run when only overdue steps are left', () => {
-    const steps = progress(dueAts, [null, null, 30 * MIN])
-    expect(nextDeadline(steps, 2 * HOUR + 1)).toBe(3 * HOUR)
+  it('skips an overdue step and counts down to the next one ahead', () => {
+    const steps = progress(dueAts, [null, null, null])
+    expect(nextDeadline(steps, 1 * HOUR + 1)).toBe(2 * HOUR)
+  })
+
+  it('is nothing once the last step is done, even with an earlier step open', () => {
+    expect(nextDeadline(progress(dueAts, [null, null, 30 * MIN]), 2 * HOUR + 1)).toBeNull()
   })
 
   it('is nothing once the run has ended', () => {
@@ -373,7 +415,7 @@ describe('a whole run, walked through with the fake clock', () => {
   const estimates = [60, 30, 30] // deadlines at +60, +90, +120 minutes
   const dueAts = stepDeadlines(slot, estimates)
 
-  it('step 1 early, step 2 overdue, step 3 done anyway, step 2 done late: completed', () => {
+  it('step 1 early, step 2 overdue and done late, step 3 done: completed, nothing missed', () => {
     let clock = ManualClock.at(slot)
     const completed: (number | null)[] = [null, null, null]
     const at = () => progress(dueAts, completed)
@@ -388,28 +430,37 @@ describe('a whole run, walked through with the fake clock', () => {
     expect(stepStatus(at(), 1, clock.now())).toBe('overdue')
     expect(stepStatus(at(), 2, clock.now())).toBe('active')
 
-    clock = clock.advance(10 * MIN) // +101: step 3 can be done while step 2 is overdue
-    expect(canComplete(at(), 2, clock.now())).toBe(true)
-    completed[2] = clock.now()
-    expect(runOutcome(at(), clock.now())).toBe('running')
-
-    clock = clock.advance(5 * MIN) // +106: step 2 done late
+    clock = clock.advance(5 * MIN) // +96: step 2 done late; the run goes on
     expect(canComplete(at(), 1, clock.now())).toBe(true)
     expect(classifyCompletion(clock.now(), dueAts[1] ?? 0, 30)).toBe('late')
     completed[1] = clock.now()
+    expect(runOutcome(at(), clock.now())).toBe('running')
 
+    clock = clock.advance(10 * MIN) // +106: the last step ends the run
+    completed[2] = clock.now()
     expect(runOutcome(at(), clock.now())).toBe('completed')
     expect(runEndedAt(at(), clock.now())).toBe(slot + 106 * MIN)
+    expect(missedSteps(at(), clock.now())).toEqual([])
   })
 
-  it('step 2 never done: the run times out at its last deadline', () => {
+  it('step 2 overdue and the last step done anyway: completed, step 2 missed', () => {
     const completed = [slot + 30 * MIN, null, slot + 100 * MIN]
+    const steps = progress(dueAts, completed)
+
+    expect(runOutcome(steps, slot + 100 * MIN)).toBe('completed')
+    expect(missedSteps(steps, slot + 100 * MIN)).toEqual([1])
+    expect(canComplete(steps, 1, slot + 100 * MIN)).toBe(false)
+  })
+
+  it('the last step never done: the run times out at its last deadline', () => {
+    const completed = [slot + 30 * MIN, slot + 95 * MIN, null]
     const steps = progress(dueAts, completed)
 
     expect(runOutcome(steps, slot + 120 * MIN)).toBe('running')
     expect(runOutcome(steps, slot + 120 * MIN + 1)).toBe('timed_out')
     expect(runEndedAt(steps, slot + 120 * MIN + 1)).toBe(slot + 120 * MIN)
-    expect(canComplete(steps, 1, slot + 120 * MIN + 1)).toBe(false)
+    expect(canComplete(steps, 2, slot + 120 * MIN + 1)).toBe(false)
+    expect(missedSteps(steps, slot + 120 * MIN + 1)).toEqual([2])
   })
 })
 

@@ -11,7 +11,7 @@
  * How far along a run is.
  *
  * - `running`   - at least one step is still open
- * - `completed` - every step was done (a pass)
+ * - `completed` - the last step was done (a pass; earlier steps never done count as missed)
  * - `timed_out` - the run ended on its own at its last deadline (a fail)
  */
 export type RunStatus = 'running' | 'completed' | 'timed_out'

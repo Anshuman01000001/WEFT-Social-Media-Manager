@@ -68,6 +68,13 @@ function assertIndex(steps: readonly StepProgress[], index: number): StepProgres
   return step
 }
 
+/** The final step, which ends the run when it is done or when its deadline passes. */
+function lastStep(steps: readonly StepProgress[]): StepProgress {
+  const last = steps[steps.length - 1]
+  if (!last) throw new RangeError('a run needs at least one step')
+  return last
+}
+
 function lastDueAt(steps: readonly StepProgress[]): number {
   if (steps.length === 0) throw new RangeError('a run needs at least one step')
   return Math.max(...steps.map((step) => step.dueAt))
@@ -214,13 +221,14 @@ export function stepStatus(
 // --- Run state ---------------------------------------------------------------
 
 /**
- * `completed` when every step is done (a pass), `timed_out` once the last
- * deadline has passed with a step still open (a fail), otherwise `running`.
+ * The last step decides: `completed` the moment it is done (a pass, even if
+ * an earlier step was never done - see `missedSteps`), `timed_out` once its
+ * deadline passes undone (a fail), otherwise `running`.
  */
 export function runOutcome(steps: readonly StepProgress[], now: number): RunStatus {
-  const end = lastDueAt(steps)
-  if (steps.every((step) => step.completedAt !== null)) return 'completed'
-  return now > end ? 'timed_out' : 'running'
+  const last = lastStep(steps)
+  if (last.completedAt !== null) return 'completed'
+  return now > last.dueAt ? 'timed_out' : 'running'
 }
 
 /** When the run ended: its last completion, or its last deadline if it timed out. */
@@ -228,7 +236,17 @@ export function runEndedAt(steps: readonly StepProgress[], now: number): number 
   const outcome = runOutcome(steps, now)
   if (outcome === 'running') return null
   if (outcome === 'timed_out') return lastDueAt(steps)
-  return Math.max(...steps.map((step) => step.completedAt ?? 0))
+  return lastStep(steps).completedAt
+}
+
+/**
+ * The steps a run ended without (0-based indexes): never done when the last
+ * step completed the run, or when it timed out. Empty while it is running.
+ * History shows them as "missed".
+ */
+export function missedSteps(steps: readonly StepProgress[], now: number): number[] {
+  if (runOutcome(steps, now) === 'running') return []
+  return steps.flatMap((step, index) => (step.completedAt === null ? [index] : []))
 }
 
 /**
@@ -246,15 +264,16 @@ export function canComplete(steps: readonly StepProgress[], index: number, now: 
 
 /**
  * The deadline the Now screen counts down to and sorts by: the earliest one
- * still ahead of an open step. When only overdue steps are left, the end of
- * the run. Null once the run has ended.
+ * still ahead of an open step. While a run is running there always is one -
+ * its last step is open and not yet due. Null once the run has ended.
  */
 export function nextDeadline(steps: readonly StepProgress[], now: number): number | null {
   if (runOutcome(steps, now) !== 'running') return null
-  const ahead = steps
-    .filter((step) => step.completedAt === null && step.dueAt >= now)
-    .map((step) => step.dueAt)
-  return ahead.length > 0 ? Math.min(...ahead) : lastDueAt(steps)
+  return Math.min(
+    ...steps
+      .filter((step) => step.completedAt === null && step.dueAt >= now)
+      .map((step) => step.dueAt),
+  )
 }
 
 // --- The early reward --------------------------------------------------------

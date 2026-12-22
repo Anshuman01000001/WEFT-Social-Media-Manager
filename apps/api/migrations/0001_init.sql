@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS runs (
   scheduled_start_at INTEGER NOT NULL,
   started_at         INTEGER NOT NULL,
   ended_at           INTEGER,
-  -- running: steps still open. completed: every step done (pass).
+  -- running: last step still open. completed: the last step was done (pass;
+  -- earlier steps never done count as missed).
   -- timed_out: ended on its own at the last deadline (fail).
   status             TEXT    NOT NULL CHECK (status IN ('running', 'completed', 'timed_out')),
   -- The "network recovery" mark. All three stay NULL on a run that opened on
