@@ -1,0 +1,25 @@
+/**
+ * The IPC channel names between the main process and the renderer, for the
+ * live state. Used by the main process (`stateBridge.ts`) and the preload
+ * script, never typed out by hand anywhere else.
+ */
+export const STATE_CHANNELS = {
+  /** invoke() -> { stateSource: 'sample' | 'cloud' } */
+  config: 'weft:config',
+  /** invoke() -> LiveState | null: the last snapshot the main process has */
+  getState: 'weft:state:get',
+  /** invoke() -> Connection */
+  getConnection: 'weft:connection:get',
+  /** main -> renderer push: LiveState, after every successful GET /state */
+  state: 'weft:state',
+  /** main -> renderer push: Connection, whenever it changes */
+  connection: 'weft:connection',
+  /** invoke(stepRunId) -> CompleteStepResult */
+  completeStep: 'weft:step:complete',
+  /** invoke(WorkflowDraft) -> SaveWorkflowResult */
+  saveWorkflow: 'weft:workflow:save',
+  /** invoke(workflowId) -> WriteResult: archive */
+  deleteWorkflow: 'weft:workflow:delete',
+  /** invoke(workflowId) -> WriteResult: undo a delete */
+  restoreWorkflow: 'weft:workflow:restore',
+} as const

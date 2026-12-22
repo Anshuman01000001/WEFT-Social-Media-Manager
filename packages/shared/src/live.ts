@@ -1,0 +1,80 @@
+/**
+ * The contract between the worker and the desktop app.
+ *
+ * `LiveState` is exactly what `GET /state` returns (KAN-53): everything the
+ * app draws, in one read. The worker builds it; the app only reads it. Both
+ * sides import this type, so if they drift apart the typecheck fails.
+ *
+ * Timestamps are UTC epoch milliseconds on the worker's clock. `clock` says
+ * which clock that is (real time, or the scaled demo clock), so the app draws
+ * countdowns on the same one.
+ */
+import type { ClockConfig } from './clock'
+import type { Run, Settings, Step, StepRun, Workflow } from './types'
+
+export interface LiveState {
+  /** The clock the worker runs on. Same numbers as `GET /clock`. */
+  clock: ClockConfig
+  /** When the worker produced this snapshot, on that clock. */
+  generatedAt: number
+  /**
+   * Every workflow not deleted, active or paused, plus any deleted one whose
+   * run is still open (so the Live screen can still draw that run).
+   */
+  workflows: Workflow[]
+  /** The current steps of those workflows. Runs read their own copies (`StepRun.title`). */
+  steps: Step[]
+  /**
+   * Every run the worker still has as `running`. The app hides a run the
+   * moment its own outcome changes (all steps done, or past its last
+   * deadline), without waiting for the next poll.
+   */
+  runs: Run[]
+  /** The step runs of those runs. */
+  stepRuns: StepRun[]
+  settings: Settings
+}
+
+/** Why a write didn't happen. Nothing was changed. */
+export interface WriteFailure {
+  ok: false
+  /**
+   * offline  - the request never reached the worker
+   * rejected - the worker refused it (run ended, step not workable, invalid draft…)
+   * error    - anything else
+   */
+  reason: 'offline' | 'rejected' | 'error'
+  /** Plain words, shown to the user as is. */
+  message: string
+}
+
+/** The answer to `POST /step-runs/:id/complete`, as the app sees it. */
+export type CompleteStepResult =
+  | {
+      ok: true
+      /** The step run as saved: `completedAt` stamped by the worker, `earlyMinutes` set. */
+      stepRun: StepRun
+    }
+  | WriteFailure
+
+/**
+ * The answer to saving a workflow (`POST /workflows` for a new one,
+ * `PUT /workflows/:id` for an edit; KAN-53). The worker checks the draft with
+ * `checkDraft` again and writes the change log with `describeChanges`.
+ */
+export type SaveWorkflowResult = { ok: true; workflowId: string } | WriteFailure
+
+/** The answer to deleting (archiving) or restoring a workflow. */
+export type WriteResult = { ok: true } | WriteFailure
+
+/** Whether the app is in touch with the worker. */
+export type Connection =
+  | { status: 'connecting' }
+  | { status: 'live'; lastSyncAt: number }
+  | { status: 'offline'; lastSyncAt: number | null; message: string }
+
+/**
+ * Where the app's data comes from. `sample` is development only; a packaged
+ * app is always `cloud`.
+ */
+export type StateSourceKind = 'sample' | 'cloud'
