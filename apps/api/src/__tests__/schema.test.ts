@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // Node types are needed here only: the test loads the migration into Node's
 // built-in SQLite. The worker itself never imports node:fs or node:sqlite.
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
@@ -10,16 +10,21 @@ import { beforeEach, describe, expect, it } from 'vitest'
 // A string path, not a URL: the worker's Cloudflare URL type and Node's URL
 // type clash in this tsconfig.
 const here = dirname(fileURLToPath(import.meta.url))
-const migration = readFileSync(join(here, '../../migrations/0001_init.sql'), 'utf8')
+const migrationsDir = join(here, '../../migrations')
+/** Every migration, in the order wrangler applies them. */
+const migrations = readdirSync(migrationsDir)
+  .filter((name) => name.endsWith('.sql'))
+  .sort()
+  .map((name) => readFileSync(join(migrationsDir, name), 'utf8'))
 
 /**
- * D1 is SQLite, so the constraints in the migration can be checked against an
- * in-memory SQLite database with no Cloudflare runtime at all.
+ * D1 is SQLite, so the constraints in the migrations can be checked against
+ * an in-memory SQLite database with no Cloudflare runtime at all.
  */
 function freshDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:')
   db.exec('PRAGMA foreign_keys = ON')
-  db.exec(migration)
+  for (const migration of migrations) db.exec(migration)
   return db
 }
 
@@ -77,14 +82,16 @@ function insertStepRun(overrides: Record<string, unknown> = {}): void {
     id: 'sr1',
     run_id: 'r1',
     step_id: 's1',
+    title: 'Film',
+    estimate_minutes: 60,
     position: 1,
     due_at: 2000,
     status: 'pending',
     ...overrides,
   }
   db.prepare(
-    `INSERT INTO step_runs (id, run_id, step_id, position, due_at, status)
-     VALUES (:id, :run_id, :step_id, :position, :due_at, :status)`,
+    `INSERT INTO step_runs (id, run_id, step_id, title, estimate_minutes, position, due_at, status)
+     VALUES (:id, :run_id, :step_id, :title, :estimate_minutes, :position, :due_at, :status)`,
   ).run(row as Record<string, string | number>)
 }
 
@@ -125,8 +132,84 @@ describe('the migration', () => {
       'settings',
       'step_runs',
       'steps',
+      'workflow_changes',
       'workflows',
     ])
+  })
+})
+
+describe('workflows - tag and archive', () => {
+  it('takes one optional tag of 1 to 30 characters', () => {
+    insertWorkflow({ id: 'none' })
+    db.prepare("UPDATE workflows SET tag = 'Social media' WHERE id = 'none'").run()
+    expect(() => db.prepare("UPDATE workflows SET tag = '  ' WHERE id = 'none'").run()).toThrow(
+      /CHECK/,
+    )
+    expect(() =>
+      db.prepare(`UPDATE workflows SET tag = '${'x'.repeat(31)}' WHERE id = 'none'`).run(),
+    ).toThrow(/CHECK/)
+  })
+
+  it('archives on delete: the row stays, with deleted_at set', () => {
+    insertWorkflow()
+    db.prepare("UPDATE workflows SET deleted_at = 5 WHERE id = 'wf1'").run()
+    expect(count('workflows')).toBe(1)
+  })
+})
+
+describe('step_runs keep their own copy of the step', () => {
+  beforeEach(() => {
+    insertWorkflow()
+    insertStep()
+    insertRun()
+  })
+
+  it('survives the step being removed from the workflow', () => {
+    insertStepRun()
+    db.prepare("DELETE FROM steps WHERE id = 's1'").run()
+    expect(db.prepare('SELECT step_id, title, estimate_minutes FROM step_runs').get()).toEqual({
+      step_id: null,
+      title: 'Film',
+      estimate_minutes: 60,
+    })
+  })
+
+  it('needs a title and an estimate above zero', () => {
+    expect(() => insertStepRun({ title: '' })).toThrow(/CHECK/)
+    expect(() => insertStepRun({ estimate_minutes: 0 })).toThrow(/CHECK/)
+  })
+})
+
+describe('workflow_changes', () => {
+  beforeEach(() => insertWorkflow())
+
+  function insertChange(kind: string, detail = '{}'): void {
+    db.prepare(
+      `INSERT INTO workflow_changes (id, workflow_id, at, kind, step_id, detail)
+       VALUES (:id, 'wf1', 1, :kind, NULL, :detail)`,
+    ).run({ id: `c-${count('workflow_changes')}`, kind, detail })
+  }
+
+  it.each([
+    'workflow_created',
+    'workflow_edited',
+    'workflow_paused',
+    'workflow_resumed',
+    'workflow_deleted',
+    'workflow_restored',
+    'step_added',
+    'step_removed',
+    'step_renamed',
+    'step_retimed',
+    'step_moved',
+  ])('accepts kind %s', (kind) => {
+    insertChange(kind)
+    expect(count('workflow_changes')).toBe(1)
+  })
+
+  it('refuses an unknown kind, and detail that is not JSON', () => {
+    expect(() => insertChange('step_deleted')).toThrow(/CHECK/)
+    expect(() => insertChange('step_added', 'not json')).toThrow(/CHECK/)
   })
 })
 
