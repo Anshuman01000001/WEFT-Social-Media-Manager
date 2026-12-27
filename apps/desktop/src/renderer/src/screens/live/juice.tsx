@@ -1,3 +1,4 @@
+import { useText } from '../../app/timeFormat'
 /**
  * The small rewards on the Live workflows screen (KAN-21 "Visual juice").
  * Short and contained to the row: this is a work tool, so a completion should
@@ -101,6 +102,7 @@ export function Burst({ color }: { color: string }): JSX.Element | null {
  * gives a small bump, and "+N min" floats up from it.
  */
 export function BankedCounter({ minutes }: { minutes: number }): JSX.Element | null {
+  const t = useText()
   const previous = useRef(minutes)
   const [shown, setShown] = useState(minutes)
   const [gain, setGain] = useState<{ id: number; minutes: number } | null>(null)
@@ -131,7 +133,7 @@ export function BankedCounter({ minutes }: { minutes: number }): JSX.Element | n
         animate={gain ? { scale: [1, 1.18, 1] } : { scale: 1 }}
         transition={{ duration: 0.5, ease: 'easeOut' }}
       >
-        {formatBanked(Math.max(shown, 0))}
+        {formatBanked(Math.max(shown, 0)).replace('banked', t('banked', 'acumulados'))}
       </motion.span>
       <AnimatePresence>
         {gain && (

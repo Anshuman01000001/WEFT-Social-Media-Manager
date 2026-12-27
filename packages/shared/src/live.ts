@@ -13,6 +13,7 @@ import type { ClockConfig } from './clock'
 import type { Run, Settings, Step, StepRun, Workflow } from './types'
 
 export interface LiveState {
+  notifications?: InboxItem[]
   /** The clock the worker runs on. Same numbers as `GET /clock`. */
   clock: ClockConfig
   /** When the worker produced this snapshot, on that clock. */
@@ -78,3 +79,18 @@ export type Connection =
  * app is always `cloud`.
  */
 export type StateSourceKind = 'sample' | 'cloud'
+
+export interface InboxItem {
+  id: string
+  channel: 'os' | 'in_app' | 'email'
+  type: string
+  workflow: string
+  step: string | null
+  createdAt: number
+  failed: boolean
+  pending: boolean
+}
+export type MailSettings = Pick<Settings, 'recipientEmail' | 'rewardThresholdRatio'>
+export interface Snapshot extends LiveState {
+  notifications: InboxItem[]
+}

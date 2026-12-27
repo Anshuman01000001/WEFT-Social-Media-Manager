@@ -1,3 +1,4 @@
+import { useText } from '../../app/timeFormat'
 /**
  * The editor's "Steps" (KAN-31): a thick "+" bar adds a step; at most three
  * steps are open for editing at once (opening another folds the oldest into
@@ -53,6 +54,8 @@ export function StepsEditor({
   onRemove: (key: string) => void
   onUndoRemove: (removed: RemovedStep) => void
 }): JSX.Element {
+  const t = useText()
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -70,7 +73,7 @@ export function StepsEditor({
     <div className="flex flex-col gap-2">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={steps.map((s) => s.key)} strategy={verticalListSortingStrategy}>
-          <ol aria-label="Steps" className="flex flex-col gap-1.5">
+          <ol aria-label={t('Steps', 'Etapas')} className="flex flex-col gap-1.5">
             {steps.map((step, index) => (
               <SortableStep
                 key={step.key}
@@ -93,13 +96,14 @@ export function StepsEditor({
           className="text-muted-foreground flex items-center gap-2 px-2 text-sm"
           role="status"
         >
-          Removed “{r.step.title.trim() || `Step ${r.index + 1}`}”
+          {t('Removed “', 'Removida “')}
+          {r.step.title.trim() || `Step ${r.index + 1}`}”
           <button
             type="button"
             onClick={() => onUndoRemove(r)}
             className="text-foreground inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline"
           >
-            <Undo2 aria-hidden className="size-3.5" /> Undo
+            <Undo2 aria-hidden className="size-3.5" /> {t('Undo', 'Desfazer')}
           </button>
         </p>
       ))}
@@ -109,7 +113,7 @@ export function StepsEditor({
         onClick={onAdd}
         className="border-muted-foreground/40 text-muted-foreground hover:border-foreground/60 hover:text-foreground focus-visible:ring-ring/50 flex h-10 w-full items-center justify-center gap-2 rounded-md border-2 border-dashed text-sm font-medium outline-none focus-visible:ring-[3px]"
       >
-        <Plus aria-hidden className="size-5" strokeWidth={3} /> Add step
+        <Plus aria-hidden className="size-5" strokeWidth={3} /> {t('Add step', 'Adicionar etapa')}
       </button>
     </div>
   )
@@ -132,6 +136,8 @@ function SortableStep({
   onUpdate: (patch: Partial<EditorStep>) => void
   onRemove: () => void
 }): JSX.Element {
+  const t = useText()
+
   const {
     attributes,
     listeners,
@@ -178,7 +184,7 @@ function SortableStep({
               aria-invalid={invalid || undefined}
               value={step.title}
               onChange={(e) => onUpdate({ title: e.target.value })}
-              placeholder="Step name"
+              placeholder={t('Step name', 'Nome da etapa')}
               className={cn(inputClass, 'min-w-0 flex-1')}
             />
             <input

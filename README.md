@@ -4,10 +4,10 @@ A workflow-loop desktop app for a clothing brand: workflows repeat on a
 schedule, each workflow is made of steps with deadlines, and finishing a step
 early earns banked minutes.
 
-**Status: foundations only.** This repository is a working scaffold - it
-installs, typechecks, lints, tests and builds - but the product logic is not
-written yet. Nothing here implements a workflow. That is deliberate: this is
-the ground floor two people start from, not the app.
+**Development status** — Live workflows and workflow setup work with sample
+data. The Worker supports scheduling, notifications, settings and step completion.
+Cloud workflow editing is pending. See [HANDOFF.md](HANDOFF.md) for current limitations
+and [AGENTS.md](AGENTS.md) for development commands.
 
 ## Architecture in one paragraph
 
@@ -65,28 +65,28 @@ weft/
 
 Run from the repository root.
 
-| Command                        | What it does                           |
-| ------------------------------ | -------------------------------------- |
-| `pnpm dev`                     | Worker and desktop app together        |
-| `pnpm dev:worker`              | Worker only (`wrangler dev`)           |
-| `pnpm dev:desktop`             | Desktop app only (`electron-vite dev`) |
-| `pnpm build`                   | Build every package                    |
-| `pnpm typecheck`               | `tsc --noEmit` in every package        |
-| `pnpm lint` / `lint:fix`       | ESLint                                 |
-| `pnpm format` / `format:check` | Prettier                               |
-| `pnpm test` / `test:watch`     | Vitest                                 |
-| `pnpm test:coverage`           | Vitest with the 80% gate               |
-| `pnpm verify`                  | Everything CI runs, in one command     |
+| Command                        | What it does                               |
+| ------------------------------ | ------------------------------------------ |
+| `pnpm dev`                     | Worker and desktop app together            |
+| `pnpm dev:worker`              | Worker only (`wrangler dev`)               |
+| `pnpm dev:desktop`             | Desktop app only (`electron-vite dev`)     |
+| `pnpm build`                   | Build every package                        |
+| `pnpm typecheck`               | `tsc --noEmit` in every package            |
+| `pnpm lint` / `lint:fix`       | ESLint                                     |
+| `pnpm format` / `format:check` | Prettier                                   |
+| `pnpm test` / `test:watch`     | Vitest                                     |
+| `pnpm test:coverage`           | Vitest with the 80% gate                   |
+| `pnpm verify`                  | Typecheck, lint, formatting and unit tests |
 
 ## CI/CD
 
 Three workflows in `.github/workflows/`:
 
-| Workflow              | Triggers on          | What it does                                                                                                                                                      |
-| --------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`              | every push, every PR | Validates the workflow files, then lints, typechecks, tests and builds every package. Also dry-runs the Worker and applies the D1 migrations to a local database. |
-| `deploy-worker.yml`   | push to `main`       | Applies the D1 migrations to the real database and deploys the Worker, then health-checks it.                                                                     |
-| `release-desktop.yml` | a `v*.*.*` tag       | Builds the Windows installer and the Linux AppImage, and publishes them to a GitHub Release.                                                                      |
+| Workflow              | Triggers on            | What it does                                                                                                                                                      |
+| --------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`              | every push, every PR   | Validates the workflow files, then lints, typechecks, tests and builds every package. Also dry-runs the Worker and applies the D1 migrations to a local database. |
+| `deploy-worker.yml`   | push to `main`         | Applies the D1 migrations to the real database and deploys the Worker, then health-checks it.                                                                     |
+| `release-desktop.yml` | manual or `v*.*.*` tag | Uploads NSIS, AppImage, DEB and DMG installers to Actions artifacts without publishing a release.                                                                 |
 
 **Pull requests never deploy.** The deploy workflow only runs on `main`, and
 only when the repository variable `DEPLOY_WORKER` is `true`.

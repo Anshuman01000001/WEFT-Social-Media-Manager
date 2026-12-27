@@ -1,3 +1,5 @@
+import { useText } from '../../app/timeFormat'
+import { useTimeFormat } from '../../app/timeFormat'
 /**
  * The Workflow setup screen (KAN-30): every workflow, an "Add new workflow"
  * button (top right), a search bar (KAN-33) with "Filter by" on its right
@@ -93,6 +95,8 @@ export function WorkflowSetupView({
   /** How long Undo stays at least. Tests shorten it. */
   undoMinMs?: number
 }): JSX.Element {
+  const t = useText()
+
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortId>(DEFAULT_SORT)
   const [editing, setEditing] = useState<Editing>(null)
@@ -125,9 +129,9 @@ export function WorkflowSetupView({
   if (!state) {
     return (
       <section className="mx-auto max-w-4xl">
-        <h1 className="sr-only">Workflow setup</h1>
+        <h1 className="sr-only">{t('Workflow setup', 'Configurar fluxos')}</h1>
         <p className="text-muted-foreground">
-          {connection.status === 'offline' ? connection.message : 'Connecting…'}
+          {connection.status === 'offline' ? connection.message : t('Connecting…', 'Conectando…')}
         </p>
       </section>
     )
@@ -177,7 +181,7 @@ export function WorkflowSetupView({
 
   return (
     <section className="mx-auto flex max-w-4xl flex-col gap-4">
-      <h1 className="sr-only">Workflow setup</h1>
+      <h1 className="sr-only">{t('Workflow setup', 'Configurar fluxos')}</h1>
 
       <div className="flex justify-end">
         <Button
@@ -186,7 +190,7 @@ export function WorkflowSetupView({
           disabled={editing !== null}
           className="bg-blue-600 text-white hover:bg-blue-700"
         >
-          <Plus aria-hidden /> Add new workflow
+          <Plus aria-hidden /> {t('Add new workflow', 'Adicionar fluxo')}
         </Button>
       </div>
 
@@ -196,7 +200,7 @@ export function WorkflowSetupView({
           <input
             type="search"
             aria-label="Search workflows"
-            placeholder="Search workflows…"
+            placeholder={t('Search workflows…', 'Pesquisar fluxos…')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="min-w-0 flex-1 bg-transparent text-sm outline-none"
@@ -205,14 +209,24 @@ export function WorkflowSetupView({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="outline" aria-label={`Filter by: ${sortLabel}`}>
-              <ArrowUpDown aria-hidden /> Filter by
+              <ArrowUpDown aria-hidden /> {t('Filter by', 'Filtrar por')}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
             <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as SortId)}>
               {SORTS.map((s) => (
                 <DropdownMenuRadioItem key={s.id} value={s.id}>
-                  {s.label}
+                  {t(
+                    s.label,
+                    {
+                      next_asc: 'Início mais próximo',
+                      next_desc: 'Início mais distante',
+                      created_desc: 'Mais recentes',
+                      created_asc: 'Mais antigos',
+                      steps_desc: 'Mais etapas',
+                      steps_asc: 'Menos etapas',
+                    }[s.id],
+                  )}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
@@ -233,11 +247,14 @@ export function WorkflowSetupView({
 
       {allRows.length === 0 && editing === null && (
         <p className="text-muted-foreground py-12 text-center">
-          No workflows yet. Add one to get started.
+          {t('No workflows yet. Add one to get started.', 'Adicione um fluxo para começar.')}
         </p>
       )}
       {allRows.length > 0 && rows.length === 0 && (
-        <p className="text-muted-foreground py-12 text-center">No workflow matches “{query}”.</p>
+        <p className="text-muted-foreground py-12 text-center">
+          {t('No workflow matches “', 'Nenhum fluxo corresponde a “')}
+          {query}”.
+        </p>
       )}
 
       {rows.length > 0 && (
@@ -267,13 +284,14 @@ export function WorkflowSetupView({
           role="status"
           className="bg-popover text-popover-foreground fixed bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-md border px-4 py-2 text-sm shadow-md"
         >
-          “{undo.name}” deleted
+          “{undo.name}
+          {t('” deleted', '” excluído')}
           <button
             type="button"
             onClick={() => void restore()}
             className="inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline"
           >
-            <Undo2 aria-hidden className="size-4" /> Undo
+            <Undo2 aria-hidden className="size-4" /> {t('Undo', 'Desfazer')}
           </button>
         </div>
       )}
@@ -293,7 +311,10 @@ function WorkflowRow({
   disabled: boolean
   onEdit: () => void
 }): JSX.Element {
+  const t = useText()
+
   const { workflow, steps, totalMinutes } = row
+  const { format } = useTimeFormat()
   const Icon = iconFor(workflow.icon)
   const paused = !workflow.isActive
 
@@ -323,17 +344,18 @@ function WorkflowRow({
           )}
         </span>
         <span className="text-muted-foreground min-w-0 flex-1 truncate text-sm">
-          {steps.length} {steps.length === 1 ? 'step' : 'steps'} · {formatMinutes(totalMinutes)} ·{' '}
-          {formatEvery(workflow.loopIntervalMinutes)}
+          {steps.length} {steps.length === 1 ? t('step', 'etapa') : t('steps', 'etapas')} ·{' '}
+          {formatMinutes(totalMinutes)} ·{' '}
+          {formatEvery(workflow.loopIntervalMinutes).replace(/^every /, t('every ', 'a cada '))}
         </span>
         <span className="w-32 shrink-0 text-right text-sm">
           {paused ? (
             <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium">
-              Paused
+              {t('Paused', 'Pausado')}
             </span>
           ) : (
             <span className="text-muted-foreground">
-              next {formatNextStart(workflow.nextStartAt, now)}
+              {t('next', 'próximo')} {formatNextStart(workflow.nextStartAt, now, format)}
             </span>
           )}
         </span>

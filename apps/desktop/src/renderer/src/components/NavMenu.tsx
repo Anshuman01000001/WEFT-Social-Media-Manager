@@ -1,3 +1,4 @@
+import { useText } from '../app/timeFormat'
 import { Menu } from 'lucide-react'
 import type { JSX } from 'react'
 import { SCREENS, useNavigation, type ScreenId } from '../app/navigation'
@@ -11,6 +12,8 @@ import {
 
 /** The hamburger button (top-left) and the dropdown of screens under it. KAN-19. */
 export function NavMenu(): JSX.Element {
+  const t = useText()
+
   const screen = useNavigation((s) => s.screen)
   const go = useNavigation((s) => s.go)
 
@@ -19,7 +22,7 @@ export function NavMenu(): JSX.Element {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="Open menu"
+          aria-label={t('Open menu', 'Abrir menu')}
           className="hover:bg-accent focus-visible:ring-ring inline-flex size-8 items-center justify-center rounded-md outline-none focus-visible:ring-2"
         >
           <Menu className="size-5" aria-hidden />
@@ -29,8 +32,20 @@ export function NavMenu(): JSX.Element {
         <DropdownMenuRadioGroup value={screen} onValueChange={(next) => go(next as ScreenId)}>
           {SCREENS.map((item) => (
             <DropdownMenuRadioItem key={item.id} value={item.id} disabled={item.soon}>
-              {item.label}
-              {item.soon && <span className="text-muted-foreground ml-auto text-xs">Soon</span>}
+              {t(
+                item.label,
+                {
+                  live: 'Fluxos ativos',
+                  setup: 'Configurar fluxos',
+                  history: 'Histórico e uso',
+                  reports: 'Relatórios',
+                }[item.id],
+              )}
+              {item.soon && (
+                <span className="text-muted-foreground ml-auto text-xs">
+                  {t('Soon', 'Em breve')}
+                </span>
+              )}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

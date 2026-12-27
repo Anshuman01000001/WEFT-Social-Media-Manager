@@ -1,11 +1,10 @@
 appId: com.weft.app
 productName: WEFT
 directories:
-  # The release workflow uploads apps/desktop/release/*.{exe,AppImage},
+  # The artifact workflow reads installers from apps/desktop/release,
   # so the packager has to write there rather than to its default dist/.
   output: release
-  # icon.png, icon.ico and icon.icns live here. electron-builder derives
-  # the .ico and .icns from the 1024px PNG.
+  # electron-builder converts the 1024px PNG to ICO and ICNS.
   buildResources: build
 files:
   - '!src/*'
@@ -16,7 +15,7 @@ files:
   - '!*.tsbuildinfo'
 win:
   executableName: WEFT
-  icon: build/icon.ico
+  icon: build/icon.png
   target:
     - nsis
 nsis:
@@ -29,13 +28,16 @@ nsis:
   allowToChangeInstallationDirectory: true
 mac:
   category: public.app-category.productivity
-  icon: build/icon.icns
+  icon: build/icon.png
+  artifactName: ${productName}-${version}-${arch}.${ext}
   notarize: false
   target:
-    - dmg
-    - zip
+    - target: zip
+      arch: [x64, arm64]
+    - target: dmg
+      arch: [x64, arm64]
 dmg:
-  artifactName: ${productName}-${version}.${ext}
+  artifactName: ${productName}-${version}-${arch}.${ext}
   contents:
     - x: 130
       y: 220
@@ -47,11 +49,10 @@ dmg:
 linux:
   executableName: WEFT
   icon: build/icon.png
-  # The AppImage is the Linux package. A .deb needs a maintainer name and
-  # email in package.json, which is a decision for the project owner; add the
-  # target back once that is settled.
+  maintainer: WEFT <Anshuman01000001@users.noreply.github.com>
   target:
     - AppImage
+    - deb
   category: Utility
   synopsis: A workflow loop app for a clothing brand
   desktop:
@@ -61,5 +62,6 @@ linux:
       Categories: Utility;
 appImage:
   artifactName: ${productName}-${version}.${ext}
-npmRebuild: false
+deb:
+  artifactName: ${productName}-${version}-${arch}.${ext}
 publish: null

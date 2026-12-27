@@ -78,6 +78,10 @@ export function createSampleSource(
 
   return {
     kind: 'sample',
+    updateSettings(value) {
+      world = { ...world, settings: { ...world.settings, ...value } }
+      publish()
+    },
     changes: () => [...log],
     subscribe(listener) {
       listeners.add(listener)

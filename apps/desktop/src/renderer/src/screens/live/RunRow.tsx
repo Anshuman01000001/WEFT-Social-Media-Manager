@@ -1,3 +1,5 @@
+import { useText } from '../../app/timeFormat'
+import { useClockTime } from '../../app/timeFormat'
 import type { CompletionTiming } from '@weft/shared'
 import { AlertCircle, Check, ChevronDown, CircleDot, Lock } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -17,14 +19,7 @@ import { Button } from '../../components/ui/button'
 import { cn } from '../../lib/utils'
 import { Countdown } from './Countdown'
 import { BankedCounter, Burst, PopIn, Sweep } from './juice'
-import {
-  formatBanked,
-  formatClockTime,
-  formatCountdown,
-  formatMinutes,
-  type LiveRow,
-  type StepLine,
-} from './model'
+import { formatBanked, formatCountdown, formatMinutes, type LiveRow, type StepLine } from './model'
 
 const TIMING_LABEL = { early: 'early', on_time: 'on time', late: 'late' } as const
 
@@ -50,6 +45,8 @@ export function RunRow({
   celebrations?: Record<string, CompletionTiming>
   ending?: boolean
 }): JSX.Element {
+  const t = useText()
+
   const [open, setOpen] = useState(false)
   const listId = useId()
   const { current } = row
@@ -93,7 +90,7 @@ export function RunRow({
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 420, damping: 18 }}
           >
-            <Check aria-hidden className="size-4" /> Complete
+            <Check aria-hidden className="size-4" /> {t('Complete', 'Concluído')}
           </motion.span>
         ) : (
           <span className="min-w-0 flex-1 truncate text-sm">
@@ -106,7 +103,7 @@ export function RunRow({
         <BankedCounter minutes={row.bankedMinutes} />
         {!ending && row.overdueCount > 0 && (
           <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
-            {row.overdueCount} overdue
+            {row.overdueCount} {t('overdue', 'em atraso')}
           </span>
         )}
         {!ending && (
@@ -170,16 +167,20 @@ function StateIcon({
 }
 
 /** The one-line status of a step in the list. */
-function statusText(step: StepLine): string {
+function statusText(
+  t: ReturnType<typeof useText>,
+  step: StepLine,
+  formatClockTime: (ms: number) => string,
+): string {
   switch (step.state) {
     case 'done':
-      return `Done ${formatClockTime(step.completedAt ?? 0)} · ${TIMING_LABEL[step.timing ?? 'on_time']}`
+      return `${t('Done', 'Concluída')} ${formatClockTime(step.completedAt ?? 0)} · ${t(TIMING_LABEL[step.timing ?? 'on_time'], { early: 'antecipada', on_time: 'no prazo', late: 'atrasada' }[step.timing ?? 'on_time'])}`
     case 'current':
-      return `Current · due ${formatClockTime(step.dueAt)}`
+      return `${t('Current · due', 'Atual · prazo')} ${formatClockTime(step.dueAt)}`
     case 'overdue':
-      return `Overdue ${formatCountdown(-step.remainingMs)}`
+      return `${t('Overdue', 'Em atraso')} ${formatCountdown(-step.remainingMs)}`
     case 'locked':
-      return `Locked · opens ${formatClockTime(step.opensAt ?? step.dueAt)} or when ${step.previousTitle} is done`
+      return `${t('Locked · opens', 'Bloqueada · abre às')} ${formatClockTime(step.opensAt ?? step.dueAt)} ${t('or when', 'ou quando')} ${step.previousTitle} ${t('is done', 'terminar')}`
   }
 }
 
@@ -199,7 +200,9 @@ function StepItem({
   onComplete: () => void
 }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const t = useText()
   const detailsId = useId()
+  const formatClockTime = useClockTime()
   // A step just done shows as done at once, even before the new snapshot lands.
   const state = celebrate ? 'done' : step.state
 
@@ -232,7 +235,9 @@ function StepItem({
         <span className="w-40 shrink-0 truncate">
           {step.position} {step.title}
         </span>
-        <span className="min-w-0 flex-1 truncate text-xs">{statusText(step)}</span>
+        <span className="min-w-0 flex-1 truncate text-xs">
+          {statusText(t, step, formatClockTime)}
+        </span>
         <ChevronDown
           aria-hidden
           className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-180')}
@@ -263,7 +268,10 @@ function StepDetails({
   now: number
   onComplete: () => void
 }): JSX.Element {
-  const estimate = `${formatMinutes(step.estimateMinutes)} estimate`
+  const t = useText()
+
+  const estimate = `${formatMinutes(step.estimateMinutes)} ${t('estimate', 'estimativa')}`
+  const formatClockTime = useClockTime()
   const due = formatClockTime(step.dueAt)
 
   switch (step.state) {
@@ -271,12 +279,17 @@ function StepDetails({
       return (
         <>
           <p className="text-foreground">
-            Done at {formatClockTime(step.completedAt ?? 0)} ·{' '}
-            {TIMING_LABEL[step.timing ?? 'on_time']}
+            {t('Done at', 'Concluída às')} {formatClockTime(step.completedAt ?? 0)} ·{' '}
+            {t(
+              TIMING_LABEL[step.timing ?? 'on_time'],
+              { early: 'antecipada', on_time: 'no prazo', late: 'atrasada' }[
+                step.timing ?? 'on_time'
+              ],
+            )}
             {step.bankedMinutes > 0 && ` · ${formatBanked(step.bankedMinutes)}`}
           </p>
           <p>
-            Was due {due} · {estimate}
+            {t('Was due', 'Prazo')} {due} · {estimate}
           </p>
         </>
       )
@@ -284,12 +297,19 @@ function StepDetails({
       return (
         <>
           <p className="text-foreground">
-            Due {due} · {formatCountdown(step.remainingMs)} left · {estimate}
+            {t('Due', 'Prazo')} {due} · {formatCountdown(step.remainingMs)}{' '}
+            {t('left ·', 'restantes ·')} {estimate}
           </p>
           <p>
             {now <= step.earlyUntil
-              ? `Done by ${formatClockTime(step.earlyUntil)} counts as early.`
-              : 'Past the early window: done now counts as on time.'}
+              ? t(
+                  `Done by ${formatClockTime(step.earlyUntil)} counts as early.`,
+                  `Conclua até ${formatClockTime(step.earlyUntil)} para receber a recompensa.`,
+                )
+              : t(
+                  'Past the early window: done now counts as on time.',
+                  'Ainda dentro do prazo, sem recompensa.',
+                )}
           </p>
           {step.canComplete && <CompleteButton step={step} row={row} onConfirm={onComplete} />}
         </>
@@ -298,10 +318,15 @@ function StepDetails({
       return (
         <>
           <p className="text-red-700 dark:text-red-400">
-            Was due {due} · overdue {formatCountdown(-step.remainingMs)} · {estimate}
+            {t('Was due', 'Prazo')} {due} {t('· overdue', '· atraso')}{' '}
+            {formatCountdown(-step.remainingMs)} · {estimate}
           </p>
           <p>
-            Can still be done, without reward, until the run ends at {formatClockTime(row.endsAt)}.
+            {t(
+              'Can still be done, without reward, until the run ends at',
+              'Pode concluir sem recompensa até o fim às',
+            )}{' '}
+            {formatClockTime(row.endsAt)}.
           </p>
           {step.canComplete && <CompleteButton step={step} row={row} late onConfirm={onComplete} />}
         </>
@@ -310,11 +335,12 @@ function StepDetails({
       return (
         <>
           <p className="text-foreground">
-            Opens at {formatClockTime(step.opensAt ?? step.dueAt)}, or as soon as{' '}
-            {step.previousTitle} is done.
+            {t('Opens at', 'Começa às')} {formatClockTime(step.opensAt ?? step.dueAt)}
+            {t(', or as soon as', ', ou assim que')} {step.previousTitle}{' '}
+            {t('is done.', 'for concluída.')}
           </p>
           <p>
-            Due {due} · {estimate}
+            {t('Due', 'Prazo')} {due} · {estimate}
           </p>
         </>
       )
@@ -339,7 +365,9 @@ function CompleteButton({
   late?: boolean
   onConfirm: () => void
 }): JSX.Element {
-  const label = late ? 'Mark done (late)' : 'Mark done'
+  const t = useText()
+
+  const label = late ? t('Mark done (late)', 'Concluir com atraso') : t('Mark done', 'Concluir')
   const missed = step.wouldMiss
   return (
     <AlertDialog>
@@ -351,19 +379,33 @@ function CompleteButton({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            Mark “{step.title}” as done{late ? ' (late)' : ''}?
+            {t('Mark “', 'Marcar “')}
+            {step.title}
+            {t('” as done', '” como concluída')}
+            {late ? t(' (late)', ' (com atraso)') : ''}?
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {row.workflowName} · step {step.position} of {row.stepCount}. The time is recorded when
-            you confirm. It can't be undone.
-            {step.isLast && ' This is the last step: marking it done ends the run.'}
+            {row.workflowName} {t('· step', '· etapa')} {step.position} {t('of', 'de')}{' '}
+            {row.stepCount}
+            {t(
+              ". The time is recorded when you confirm. It can't be undone.",
+              '. O horário é registrado na confirmação. Não é possível desfazer.',
+            )}
+            {step.isLast &&
+              t(
+                ' This is the last step: marking it done ends the run.',
+                ' Concluir a última etapa encerra a execução.',
+              )}
             {step.isLast &&
               missed.length > 0 &&
-              ` ${listOf(missed)} ${missed.length === 1 ? 'was' : 'were'} never done and will be recorded as missed.`}
+              t(
+                ` ${listOf(missed)} ${missed.length === 1 ? 'was' : 'were'} never done and will be recorded as missed.`,
+                ` Etapas perdidas: ${missed.join(', ')}.`,
+              )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t('Cancel', 'Cancelar')}</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm}>{label}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

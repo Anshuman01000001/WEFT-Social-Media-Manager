@@ -37,6 +37,9 @@ export interface WeftStateApi {
 }
 
 export interface WeftApi {
+  onLive?(listener: () => void): () => void
+  settings?(value: import('@weft/shared').MailSettings, test: boolean): Promise<boolean>
+  ack?(ids: string[]): Promise<boolean>
   /** The platform the app is running on. */
   platform: string
   state: WeftStateApi

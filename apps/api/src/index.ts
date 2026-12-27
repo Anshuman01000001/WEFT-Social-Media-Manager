@@ -1,4 +1,7 @@
+import { api } from './api'
+import { flushEmail, smtp } from './delivery'
 import { clockConfigFrom, clockFor } from './clock'
+import { tick } from './scheduler'
 import type { Env } from './env'
 
 /**
@@ -26,20 +29,21 @@ export default {
       return Response.json({ ...config, now }, { headers: { 'cache-control': 'no-store' } })
     }
 
+    if (
+      ['/state', '/notifications/ack', '/settings', '/test-email'].includes(url.pathname) ||
+      url.pathname.startsWith('/step-runs/')
+    )
+      return api(request, env, clockFor(env).now())
     return new Response('Not found', { status: 404 })
   },
 
   async scheduled(
     _controller: ScheduledController,
-    _env: Env,
+    env: Env,
     _ctx: ExecutionContext,
   ): Promise<void> {
-    // The tick goes here, in one transaction:
-    //   1. open every run that is due, and advance the schedule
-    //   2. mark overdue steps and activate the next one
-    //   3. flush the notification outbox
-    //
-    // The unique keys on runs and notification_log are what make a repeated
-    // tick harmless.
+    const now = clockFor(env).now()
+    await tick(env.DB, now, clockConfigFrom(env).scale)
+    if (!env.DEMO_TIME_SCALE) await flushEmail(env.DB, now, smtp(env))
   },
 } satisfies ExportedHandler<Env>

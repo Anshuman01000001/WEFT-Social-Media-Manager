@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { BrowserWindow, app, shell } from 'electron'
+import { STATE_CHANNELS } from './channels'
+import { BrowserWindow, app, shell, globalShortcut } from 'electron'
 import icon from '../../build/icon.png?asset'
 import { registerStateBridge } from './stateBridge'
 import { stateSourceKind } from './stateSourceKind'
@@ -35,19 +36,30 @@ function createWindow(): void {
 
   // Links to the outside world open in the user's browser, not in the app.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+    if (url.startsWith('https://')) void shell.openExternal(url)
     return { action: 'deny' }
   })
 
   // In development the renderer is served by Vite. In a packaged build it is
   // a file on disk.
-  const rendererUrl = process.env['ELECTRON_RENDERER_URL']
+  mainWindow.webContents.on('will-navigate', (event) => event.preventDefault())
+  const rendererUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
   if (rendererUrl) {
     void mainWindow.loadURL(rendererUrl)
   } else {
     void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
 }
+
+// XWayland also sets WAYLAND_DISPLAY. An explicit X11 launch needs X11 grabs.
+if (process.platform === 'linux') {
+  const wayland =
+    process.env['WAYLAND_DISPLAY'] && app.commandLine.getSwitchValue('ozone-platform') !== 'x11'
+  const flag = wayland ? 'enable-features' : 'disable-features'
+  const features = app.commandLine.getSwitchValue(flag)
+  app.commandLine.appendSwitch(flag, [features, 'GlobalShortcutsPortal'].filter(Boolean).join(','))
+}
+app.on('will-quit', () => globalShortcut.unregisterAll())
 
 app.whenReady().then(() => {
   // The package is scoped (@weft/desktop), but the app on screen is WEFT.
@@ -66,6 +78,21 @@ app.whenReady().then(() => {
 
   createWindow()
 
+  const registered = globalShortcut.register('CommandOrControl+Shift+Space', () => {
+    const win = BrowserWindow.getAllWindows()[0]
+    if (!win) {
+      createWindow()
+      return
+    }
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+    win.webContents.send(STATE_CHANNELS.live)
+  })
+  if (!registered)
+    console.warn(
+      'WEFT global shortcut unavailable. Check shortcut conflicts or portal permissions.',
+    )
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

@@ -1,3 +1,4 @@
+import { useText } from '../../app/timeFormat'
 import {
   classifyCompletion,
   earlyMinutes,
@@ -8,7 +9,9 @@ import {
 } from '@weft/shared'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type JSX } from 'react'
+import { useClockTime } from '../../app/timeFormat'
 import { completeStep, useLiveStore } from '../../state/liveStore'
+import { focusVisible, jumpTarget } from './focus'
 import { CELEBRATE_MS, ENDING_HOLD_MS } from './juice'
 import { RunRow } from './RunRow'
 import {
@@ -86,6 +89,8 @@ export function LiveWorkflowsView({
   now: number
   onComplete: (stepRunId: string) => Promise<CompleteStepResult>
 }): JSX.Element {
+  const t = useText()
+
   const [notice, setNoticeState] = useState<Notice | null>(null)
   // Steps just done here, celebrating for a moment (see juice.tsx).
   const [celebrations, setCelebrations] = useState<Record<string, CompletionTiming>>({})
@@ -116,7 +121,42 @@ export function LiveWorkflowsView({
     setNoticeState({ ...next, id: Date.now() })
   }
 
+  const formatTime = useClockTime()
   const rows = state ? buildRows(state, now) : []
+
+  // The focused workflow: its run alone, the rest hidden (KAN-58).
+  const [focusedRunId, setFocusedRunId] = useState<string | null>(null)
+
+  // Number keys jump between running workflows; Escape shows them all again.
+  // The rows are read through a ref, so the listener is registered once
+  // rather than on every clock tick.
+  const rowsRef = useRef(rows)
+  useEffect(() => {
+    rowsRef.current = rows
+  })
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest(
+            'input, textarea, select, [contenteditable], [role=dialog], [role=alertdialog], [role=menu]',
+          ))
+      )
+        return
+      if (event.ctrlKey || event.altKey || event.metaKey) return
+      if (event.key === 'Escape') {
+        setFocusedRunId(null)
+        return
+      }
+      const target = jumpTarget(rowsRef.current, event.key)
+      if (target) setFocusedRunId(target)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   async function complete(step: StepLine, row: LiveRow): Promise<void> {
     const { title } = step
@@ -146,46 +186,91 @@ export function LiveWorkflowsView({
       later(() => setEnding((e) => without(e, runId)), ENDING_HOLD_MS)
     }
 
-    const ended = step.isLast ? ` · ${row.workflowName} complete` : ''
+    const ended = step.isLast ? ` · ${row.workflowName} ${t('complete', 'concluído')}` : ''
     if (timing === 'early') {
       const banked = formatBanked(bankedMinutes)
-      setNotice({ tone: 'success', text: `${title} done early · ${banked}${ended}`, reward: true })
+      setNotice({
+        tone: 'success',
+        text: `${title} ${t('done early', 'concluída antes do prazo')} · ${banked.replace('banked', t('banked', 'acumulados'))}${ended}`,
+        reward: true,
+      })
     } else if (timing === 'on_time') {
-      setNotice({ tone: 'success', text: `${title} done on time${ended}` })
+      setNotice({
+        tone: 'success',
+        text: `${title} ${t('done on time', 'concluída no prazo')}${ended}`,
+      })
     } else {
-      setNotice({ tone: 'success', text: `${title} done late · no reward${ended}` })
+      setNotice({
+        tone: 'success',
+        text: `${title} ${t('done late · no reward', 'concluída com atraso · sem recompensa')}${ended}`,
+      })
     }
   }
 
   const shown = withEnding(rows, ending)
-  const upcoming = state && shown.length === 0 ? nextStart(state, now) : null
+  // A focus shows its run alone, the rest hidden (KAN-58).
+  const visible = focusVisible(shown, focusedRunId)
+  const focused = visible.find(({ row }) => row.runId === focusedRunId)
+  const upcoming = state && visible.length === 0 ? nextStart(state, now) : null
 
   return (
     <section className="mx-auto flex max-w-4xl flex-col gap-4">
-      <h1 className="sr-only">Live workflows</h1>
+      <h1 className="sr-only">{t('Live workflows', 'Fluxos ativos')}</h1>
 
       {connection.status === 'offline' && (
         <p
           role="alert"
           className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
         >
-          Offline. Changes can't be saved until the connection is back.
+          {t(
+            "Offline. Changes can't be saved until the connection is back.",
+            'Sem conexão. As alterações só podem ser salvas quando a conexão voltar.',
+          )}
           {connection.lastSyncAt !== null &&
-            ` Showing what the app last knew at ${new Date(connection.lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`}{' '}
+            ` Showing what the app last knew at ${formatTime(connection.lastSyncAt)}.`}{' '}
           {connection.message}
         </p>
       )}
 
       {!state && connection.status !== 'offline' && (
-        <p className="text-muted-foreground">Connecting…</p>
+        <p className="text-muted-foreground">{t('Connecting…', 'Conectando…')}</p>
       )}
 
-      {state && shown.length === 0 && (
+      {focused && (
+        <div
+          role="region"
+          aria-label="Focused workflow"
+          className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2 text-sm"
+        >
+          <p>
+            {t('Showing', 'Exibindo')}{' '}
+            <span className="font-medium" style={{ color: focused.row.color }}>
+              {focused.row.workflowName}
+            </span>{' '}
+            {t('only.', 'apenas.')}
+          </p>
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground text-xs">
+              {t('Press Esc for all', 'Esc para ver todos')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setFocusedRunId(null)}
+              className="hover:bg-accent rounded-md border px-2 py-1 text-xs"
+            >
+              {t('Show all workflows', 'Mostrar todos os fluxos')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state && visible.length === 0 && (
         <div className="text-muted-foreground py-12 text-center">
-          <p>Nothing is running right now.</p>
+          <p>{t('Nothing is running right now.', 'Nenhum fluxo ativo no momento.')}</p>
           {upcoming && (
             <p className="mt-1 text-sm">
-              Next: {upcoming.workflowName} starts in {formatCountdown(upcoming.inMs)}
+              {t('Next:', 'Próximo:')} {upcoming.workflowName} {t('starts in', 'começa em')}{' '}
+              {formatCountdown(upcoming.inMs)}
             </p>
           )}
         </div>
@@ -194,8 +279,8 @@ export function LiveWorkflowsView({
       {/* Stays mounted while the last run collapses out, so its exit can play. */}
       {state && (
         <ul aria-label="Open runs" className="flex flex-col">
-          <AnimatePresence initial={false}>
-            {shown.map(({ row, isEnding }) => (
+          <AnimatePresence key={focused?.row.runId ?? 'all'} initial={false}>
+            {visible.map(({ row, isEnding }) => (
               <RunRow
                 key={row.runId}
                 row={row}

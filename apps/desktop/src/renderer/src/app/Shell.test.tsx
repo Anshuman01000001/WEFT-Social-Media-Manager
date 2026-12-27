@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Shell } from './Shell'
@@ -110,4 +110,22 @@ describe('the hamburger menu', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'History & usage' })).toBeInTheDocument()
   })
+})
+
+it('opens general settings and returns to Live via the desktop shortcut', async () => {
+  let shortcut = () => {}
+  const original = window.weft
+  window.weft = {
+    onLive: (listener: () => void) => {
+      shortcut = listener
+      return () => {}
+    },
+  } as Window['weft']
+  const { user } = setup()
+  window.weft = original
+  await user.click(screen.getByRole('button', { name: 'General settings' }))
+  expect(screen.getByLabelText(/Early reward/)).toHaveValue(30)
+  expect(screen.getByRole('button', { name: 'Send test email' })).toBeDisabled()
+  act(() => shortcut())
+  expect(await screen.findByRole('heading', { name: 'Live workflows' })).toBeInTheDocument()
 })
