@@ -9,13 +9,10 @@ compatibility_flags = ["nodejs_compat"]
 crons = ["* * * * *"]
 
 # The source of truth for the whole app.
-#
-# Replace the placeholder with the id printed by:
-#   npx wrangler d1 create weft
 [[d1_databases]]
 binding = "DB"
 database_name = "weft"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "d0cf5a83-607c-46d0-af24-04aa0f75e828"
 migrations_dir = "migrations"
 
 [observability]
