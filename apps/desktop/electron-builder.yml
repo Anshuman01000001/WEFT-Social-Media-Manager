@@ -1,33 +1,64 @@
 appId: com.weft.app
 productName: WEFT
 directories:
-  # The release workflow uploads apps/desktop/release/*.{AppImage,exe},
+  # The release workflow uploads apps/desktop/release/*.{exe,AppImage},
   # so the packager has to write there rather than to its default dist/.
   output: release
+  # icon.png, icon.ico and icon.icns live here. electron-builder derives
+  # the .ico and .icns from the 1024px PNG.
+  buildResources: build
 files:
   - '!src/*'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
   - '!{.env,.env.*,*.md}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,*.config.ts}'
+  - '!{coverage,dist}/**'
+  - '!*.tsbuildinfo'
 win:
   executableName: WEFT
+  icon: build/icon.ico
+  target:
+    - nsis
 nsis:
   artifactName: ${productName}-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+  # Let the user choose where it goes, rather than a silent one-click install.
+  oneClick: false
+  allowToChangeInstallationDirectory: true
 mac:
   category: public.app-category.productivity
+  icon: build/icon.icns
   notarize: false
+  target:
+    - dmg
+    - zip
 dmg:
   artifactName: ${productName}-${version}.${ext}
+  contents:
+    - x: 130
+      y: 220
+      type: file
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
 linux:
-  # The package name is scoped (@weft/desktop), and electron-builder would
-  # otherwise derive the executable name from it - which is not a valid path.
   executableName: WEFT
+  icon: build/icon.png
+  # The AppImage is the Linux package. A .deb needs a maintainer name and
+  # email in package.json, which is a decision for the project owner; add the
+  # target back once that is settled.
   target:
     - AppImage
   category: Utility
+  synopsis: A workflow loop app for a clothing brand
+  desktop:
+    entry:
+      Name: WEFT
+      Comment: A workflow loop app for a clothing brand
+      Categories: Utility;
 appImage:
   artifactName: ${productName}-${version}.${ext}
 npmRebuild: false

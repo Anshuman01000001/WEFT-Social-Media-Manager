@@ -12,8 +12,14 @@ jobs:
     if: needs.checks.outputs.desktop == 'true'
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # A .dmg can only be built on macOS, and the Windows installer needs
+        # Windows, so each platform is built on its own runner.
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # Unsigned builds: the demo is not signed or notarized, so the packager
+      # must not go looking for a certificate.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +35,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.os }}
-          path: apps/desktop/release/*.${{ runner.os == 'Windows' && 'exe' || 'AppImage' }}
+          path: >-
+            apps/desktop/release/*.${{ runner.os == 'Windows' && 'exe'
+            || runner.os == 'macOS' && 'dmg'
+            || 'AppImage' }}
           if-no-files-found: error
   publish:
     needs: package

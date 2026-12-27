@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { BrowserWindow, app, shell } from 'electron'
+import icon from '../../build/icon.png?asset'
 import { registerStateBridge } from './stateBridge'
 import { stateSourceKind } from './stateSourceKind'
 
@@ -15,6 +16,9 @@ function createWindow(): void {
     height: 720,
     show: false,
     autoHideMenuBar: true,
+    // The app icon, on the window and in the taskbar. macOS takes the icon
+    // from the bundle instead, so it is not set there.
+    ...(process.platform === 'linux' || process.platform === 'win32' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       // The renderer gets no Node access. Everything it needs goes through
@@ -46,6 +50,10 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  // The package is scoped (@weft/desktop), but the app on screen is WEFT.
+  // Without this the user-data folder is ".config/@weft/desktop".
+  app.setName('WEFT')
+
   // Required on Windows for notifications and taskbar grouping to work.
   app.setAppUserModelId('com.weft.app')
 
