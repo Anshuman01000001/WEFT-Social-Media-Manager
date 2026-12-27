@@ -1,5 +1,7 @@
 import { join } from 'node:path'
 import { BrowserWindow, app, shell } from 'electron'
+import { registerStateBridge } from './stateBridge'
+import { stateSourceKind } from './stateSourceKind'
 
 /**
  * The main process.
@@ -46,6 +48,13 @@ function createWindow(): void {
 app.whenReady().then(() => {
   // Required on Windows for notifications and taskbar grouping to work.
   app.setAppUserModelId('com.weft.app')
+
+  // The live state's bridge to the renderer. KAN-53 drives `publishState`
+  // and `publishConnection` from its GET /state poll (see stateBridge.ts).
+  registerStateBridge(
+    () => BrowserWindow.getAllWindows()[0] ?? null,
+    stateSourceKind(process.env, app.isPackaged),
+  )
 
   createWindow()
 

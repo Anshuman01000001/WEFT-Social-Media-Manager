@@ -50,3 +50,59 @@ export class ManualClock implements Clock {
     return ManualClock.at(this.current + ms)
   }
 }
+
+/**
+ * A clock that runs faster than the one underneath it. Demo mode only.
+ *
+ * At scale 60, one real minute reads as one hour, so a whole run - start,
+ * a step going overdue, a time-out - plays out inside a meeting. It reads
+ * `origin` at the moment the base clock reads `origin`, and every real
+ * millisecond after that counts as `scale` milliseconds.
+ *
+ * The origin must be the same everywhere the clock is built (worker and
+ * app), or the two will read different times. Development environment
+ * only: production always uses `systemClock`.
+ */
+export class ScaledClock implements Clock {
+  private constructor(
+    private readonly base: Clock,
+    private readonly origin: number,
+    private readonly scale: number,
+  ) {}
+
+  /** A clock running `scale` times faster than `base`, counted from `origin`. */
+  static from(base: Clock, origin: number, scale: number): ScaledClock {
+    if (!Number.isFinite(scale) || scale <= 0) {
+      throw new RangeError(`ScaledClock scale must be a positive number, got ${scale}`)
+    }
+    return new ScaledClock(base, origin, scale)
+  }
+
+  /** The scaled time, in whole epoch milliseconds. */
+  now(): number {
+    return Math.round(this.origin + (this.base.now() - this.origin) * this.scale)
+  }
+}
+
+/**
+ * Which clock to run on, as two plain numbers that can travel over HTTP.
+ *
+ * The worker builds its clock from this, and publishes the same numbers on
+ * `GET /clock`, so the app can build the identical clock and draw countdowns
+ * that agree with the worker to the millisecond.
+ */
+export interface ClockConfig {
+  /** How many times faster than real time. 1 is real time. */
+  scale: number
+  /** The epoch millisecond at which demo time and real time agree. Ignored at scale 1. */
+  origin: number
+}
+
+/** Real time: production, and any environment without demo mode. */
+export const REAL_TIME: ClockConfig = Object.freeze({ scale: 1, origin: 0 })
+
+/** The clock a config describes: `base` itself in real time, a `ScaledClock` otherwise. */
+export function clockFromConfig(config: ClockConfig, base: Clock = systemClock): Clock {
+  if (config.scale === 1) return base
+  return ScaledClock.from(base, config.origin, config.scale)
+}

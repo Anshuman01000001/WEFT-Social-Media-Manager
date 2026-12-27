@@ -5,13 +5,46 @@
  * `window.weft` looks like, matching the `contextBridge.exposeInMainWorld`
  * call in `index.ts`.
  */
+import type {
+  CompleteStepResult,
+  Connection,
+  LiveState,
+  SaveWorkflowResult,
+  StateSourceKind,
+  WorkflowDraft,
+  WriteResult,
+} from '@weft/shared'
+
+/** The live state, through the main process (see main/stateBridge.ts). */
+export interface WeftStateApi {
+  /** Which source the app was started with. */
+  config(): Promise<{ stateSource: StateSourceKind }>
+  /** The last snapshot the main process has, or null before the first sync. */
+  get(): Promise<LiveState | null>
+  getConnection(): Promise<Connection>
+  /** Called with every fresh snapshot. Returns the function that stops listening. */
+  onState(listener: (state: LiveState) => void): () => void
+  /** Called whenever the connection changes. Returns the function that stops listening. */
+  onConnection(listener: (connection: Connection) => void): () => void
+  /** Complete a step run. The cloud stamps the time; there is no undo. */
+  completeStep(stepRunId: string): Promise<CompleteStepResult>
+  /** Save a new workflow or an edit. */
+  saveWorkflow(draft: WorkflowDraft): Promise<SaveWorkflowResult>
+  /** Archive a workflow. */
+  deleteWorkflow(workflowId: string): Promise<WriteResult>
+  /** Undo a delete. */
+  restoreWorkflow(workflowId: string): Promise<WriteResult>
+}
+
 export interface WeftApi {
   /** The platform the app is running on. */
   platform: string
+  state: WeftStateApi
 }
 
 declare global {
   interface Window {
-    weft: WeftApi
+    /** Present inside Electron; undefined in tests and a plain browser. */
+    weft?: WeftApi
   }
 }

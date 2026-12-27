@@ -1,4 +1,15 @@
-import { contextBridge } from 'electron'
+import type {
+  CompleteStepResult,
+  Connection,
+  LiveState,
+  SaveWorkflowResult,
+  StateSourceKind,
+  WorkflowDraft,
+  WriteResult,
+} from '@weft/shared'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { STATE_CHANNELS } from '../main/channels'
+import type { WeftApi } from './index.d'
 
 /**
  * The only bridge between the renderer and the main process.
@@ -6,9 +17,34 @@ import { contextBridge } from 'electron'
  * Nothing here reaches the network or the database. The renderer asks the
  * main process; the main process asks the worker.
  */
-const api = {
-  /** The platform the app is running on. */
+
+/** Listen on a push channel; returns the function that stops listening. */
+function listen<T>(channel: string, listener: (value: T) => void): () => void {
+  const handler = (_event: IpcRendererEvent, value: T): void => listener(value)
+  ipcRenderer.on(channel, handler)
+  return () => {
+    ipcRenderer.removeListener(channel, handler)
+  }
+}
+
+const api: WeftApi = {
   platform: process.platform,
+  state: {
+    config: () =>
+      ipcRenderer.invoke(STATE_CHANNELS.config) as Promise<{ stateSource: StateSourceKind }>,
+    get: () => ipcRenderer.invoke(STATE_CHANNELS.getState) as Promise<LiveState | null>,
+    getConnection: () => ipcRenderer.invoke(STATE_CHANNELS.getConnection) as Promise<Connection>,
+    onState: (listener) => listen<LiveState>(STATE_CHANNELS.state, listener),
+    onConnection: (listener) => listen<Connection>(STATE_CHANNELS.connection, listener),
+    completeStep: (stepRunId) =>
+      ipcRenderer.invoke(STATE_CHANNELS.completeStep, stepRunId) as Promise<CompleteStepResult>,
+    saveWorkflow: (draft: WorkflowDraft) =>
+      ipcRenderer.invoke(STATE_CHANNELS.saveWorkflow, draft) as Promise<SaveWorkflowResult>,
+    deleteWorkflow: (workflowId: string) =>
+      ipcRenderer.invoke(STATE_CHANNELS.deleteWorkflow, workflowId) as Promise<WriteResult>,
+    restoreWorkflow: (workflowId: string) =>
+      ipcRenderer.invoke(STATE_CHANNELS.restoreWorkflow, workflowId) as Promise<WriteResult>,
+  },
 }
 
 contextBridge.exposeInMainWorld('weft', api)

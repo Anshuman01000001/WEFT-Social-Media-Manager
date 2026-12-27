@@ -14,4 +14,15 @@ export interface Env {
   SMTP_USER: string
   /** The Gmail App Password for that account. */
   SMTP_APP_PASSWORD: string
+  /**
+   * Demo mode only: how many times faster than real time the clock runs.
+   * Set under `[env.demo]` in wrangler.toml and nowhere else, so the
+   * deployed worker never has it and always runs on real time.
+   */
+  DEMO_TIME_SCALE?: string
+  /**
+   * Demo mode only: the epoch millisecond demo time starts from. Passed by
+   * `pnpm dev:demo` as the moment you start it.
+   */
+  DEMO_ORIGIN?: string
 }

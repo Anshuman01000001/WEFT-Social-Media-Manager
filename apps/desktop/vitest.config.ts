@@ -1,12 +1,12 @@
 import { defineConfig } from 'vitest/config'
 
+/** For `pnpm --filter @weft/desktop test`. The root config runs the same tests in CI. */
 export default defineConfig({
   test: {
     name: 'desktop',
-    include: ['src/**/*.test.ts'],
-    environment: 'node',
-    // The renderer has no tests yet. It will need a DOM environment - see
-    // the note in the root vitest.config.ts.
+    include: ['src/**/*.test.{ts,tsx}'],
+    environment: 'jsdom',
+    setupFiles: ['src/renderer/src/test/setup.ts'],
     passWithNoTests: true,
   },
 })
