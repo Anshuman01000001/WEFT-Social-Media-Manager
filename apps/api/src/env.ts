@@ -15,6 +15,11 @@ export interface Env {
   /** The Gmail App Password for that account. */
   SMTP_APP_PASSWORD: string
   /**
+   * Set to log the SMTP conversation to the Worker logs. nodemailer hides the
+   * credentials, but not the message, so it is only asked for.
+   */
+  SMTP_DEBUG?: string
+  /**
    * Demo mode only: how many times faster than real time the clock runs.
    * Set under `[env.demo]` in wrangler.toml and nowhere else, so the
    * deployed worker never has it and always runs on real time.

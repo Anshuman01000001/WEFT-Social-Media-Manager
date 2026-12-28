@@ -27,3 +27,10 @@ it('reaches Gmail over STARTTLS, because the runtime refuses implicit TLS', () =
   expect(options.requireTLS).toBe(true)
   expect(options.auth).toEqual({ user: 'from@example.com', pass: 'abcdefghijklmnop' })
 })
+
+it('logs the SMTP conversation for a test mail, and for whatever SMTP_DEBUG asks for', () => {
+  const env = { SMTP_USER: 'from@example.com', SMTP_APP_PASSWORD: 'k' } as Env
+  expect(transportOptions(env, 'test').logger).toBe(true)
+  expect(transportOptions(env, 'step_overdue').logger).toBe(false)
+  expect(transportOptions({ ...env, SMTP_DEBUG: '1' }, 'step_overdue').logger).toBe(true)
+})
