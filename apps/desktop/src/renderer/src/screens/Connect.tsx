@@ -1,18 +1,15 @@
 import { useState, useEffect, type FormEvent } from 'react'
-import type { ConnectionTarget } from '@weft/shared'
 import { useText } from '../app/timeFormat'
 import { Button } from '../components/ui/button'
+import { refreshTarget, useTarget } from '../state/targetStore'
 
 export function Connect() {
   const t = useText()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [target, setTarget] = useState<ConnectionTarget | null>(null)
+  const target = useTarget()
   useEffect(() => {
-    void window.weft?.state
-      ?.target?.()
-      .then(setTarget)
-      .catch(() => setTarget(null))
+    refreshTarget()
   }, [])
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -39,7 +36,11 @@ export function Connect() {
           ),
         )
       else if (result !== 'connected') throw Error()
-      else setError(t('Connected.', 'Conectado.'))
+      else {
+        setError(t('Connected.', 'Conectado.'))
+        // The main process now points at a different Worker.
+        refreshTarget()
+      }
     } catch {
       setError(
         t(

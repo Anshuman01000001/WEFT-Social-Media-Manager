@@ -39,7 +39,17 @@ it('rejects a plain http environment pair that is not loopback', () => {
     false,
   )
   expect(source.pair).toBeNull()
-  expect(source.pinned).toBe(true)
+  expect(source.pinned).toBe(false)
+})
+
+it('does not pin an environment pair it cannot use, so the app stays connectable', () => {
+  const source = connectionSource(
+    { WEFT_API_URL: 'http://example.org', WEFT_API_KEY: 'k' },
+    () => saved,
+    false,
+  )
+  expect(source.pinned).toBe(false)
+  expect(source.pair?.origin).toBe('https://saved.example.com')
 })
 
 it('allows plain http on loopback in development', () => {

@@ -1,6 +1,12 @@
 import { render, screen } from '@testing-library/react'
-import { it, expect, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { it, expect, vi, beforeEach } from 'vitest'
 import { Connect } from './Connect'
+import { useTargetStore } from '../state/targetStore'
+
+beforeEach(() => {
+  useTargetStore.setState({ target: null })
+})
 
 it('shows which Worker the app is talking to', async () => {
   const original = window.weft
@@ -43,13 +49,16 @@ it('reports that the Worker is pinned instead of switching to the one entered', 
   const original = window.weft
   try {
     window.weft = {
-      state: {
-        target: async () => ({ origin: 'http://127.0.0.1:8787', pinned: true }),
-      },
+      // Not pinned yet: the form is open, and the main process refuses.
+      state: { target: async () => ({ origin: 'http://127.0.0.1:8787', pinned: false }) },
       connect: async () => 'pinned',
     } as unknown as Window['weft']
     render(<Connect />)
-    expect(await screen.findByText(/WEFT_API_URL/)).toBeInTheDocument()
+    await screen.findByText('http://127.0.0.1:8787')
+    await userEvent.type(screen.getByLabelText(/worker url/i), 'https://other.example')
+    await userEvent.type(screen.getByLabelText(/api key/i), 'k')
+    await userEvent.click(screen.getByRole('button', { name: /connect/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('WEFT_API_URL')
   } finally {
     window.weft = original
   }

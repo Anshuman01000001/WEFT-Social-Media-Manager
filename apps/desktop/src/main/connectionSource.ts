@@ -25,7 +25,13 @@ export function connectionSource(
 ): { pair: Credentials | null; pinned: boolean } {
   const base = env['WEFT_API_URL']
   const key = env['WEFT_API_KEY']
-  if (base && key) return { pair: credentials(base, key, packaged), pinned: true }
+  if (base && key) {
+    const pair = credentials(base, key, packaged)
+    // An environment pair that cannot be used is a mistake, not a pin. It
+    // must not strand the app on a connect screen it is not allowed to fill
+    // in, so it is treated as if the environment had said nothing.
+    if (pair) return { pair, pinned: true }
+  }
   const saved = readSaved()
   if (!saved) return { pair: null, pinned: false }
   return { pair: credentials(saved.origin, saved.key, packaged), pinned: false }

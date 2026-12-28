@@ -1,4 +1,5 @@
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type * as Storage from './storage'
 
 const mocks = vi.hoisted(() => ({
   loadConnection: vi.fn(),
@@ -24,11 +25,15 @@ vi.mock('./credentials', () => ({
 
 vi.mock('./tray', () => ({ setCount: vi.fn(), notificationsPaused: () => false }))
 
-vi.mock('./storage', () => ({
-  credentials: (origin: string, key: string) => ({ origin, key }),
-  readCache: () => null,
-  writeCache: (...args: unknown[]) => mocks.writeCache(...args),
-}))
+vi.mock('./storage', async () => {
+  // The real `credentials()` so the rules it enforces are the ones under test.
+  const actual = await vi.importActual<typeof Storage>('./storage')
+  return {
+    ...actual,
+    readCache: () => null,
+    writeCache: (...args: unknown[]) => mocks.writeCache(...args),
+  }
+})
 
 import { connectCloud } from './cloud'
 
@@ -51,6 +56,9 @@ function bridge() {
 }
 
 beforeEach(() => {
+  // The Worker polls every fifteen seconds; fake timers keep that timer from
+  // outliving the test.
+  vi.useFakeTimers()
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -64,6 +72,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
 })
@@ -94,5 +103,22 @@ it('reports no Worker when there is no connection at all', () => {
   mocks.loadConnection.mockReturnValue({ pair: null, pinned: false })
   const cloud = connectCloud(bridge(), vi.fn())
 
+  expect(cloud.target()).toEqual({ origin: null, pinned: false })
+})
+
+it('rejects a Worker URL the rules do not allow', async () => {
+  mocks.loadConnection.mockReturnValue({ pair: null, pinned: false })
+  const cloud = connectCloud(bridge(), vi.fn())
+
+  expect(await cloud.setup('http://example.org', 'k')).toBe('invalid')
+  expect(mocks.remember).not.toHaveBeenCalled()
+})
+
+it('reports that the keychain is locked rather than losing the connection', async () => {
+  mocks.loadConnection.mockReturnValue({ pair: null, pinned: false })
+  mocks.remember.mockReturnValue(false)
+  const cloud = connectCloud(bridge(), vi.fn())
+
+  expect(await cloud.setup('https://other.example', 'other-key')).toBe('locked')
   expect(cloud.target()).toEqual({ origin: null, pinned: false })
 })
