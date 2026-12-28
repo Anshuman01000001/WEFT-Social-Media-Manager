@@ -91,13 +91,12 @@ Work through these in order; each is a real, named gap.
    remote database is at `0003_delivery.sql`, and the workflow health-checks
    the endpoint after each deploy. What is missing is real use of it: nothing
    has pointed the app at production yet, and no email has left it.
-2. **No real email has ever been sent.** SMTP was mocked. The production
-   Worker has `SMTP_USER` and `SMTP_APP_PASSWORD` set, so the sender
-   prerequisites are worth checking before the first delivery: 2-Step
-   Verification on the account, an App Password rather than the account
-   password, and `SMTP_USER` matching the From address Gmail will accept.
-   `POST /test-email` sends one message through the outbox and reports whether
-   it went; that is the check to run.
+2. **No real email has ever been sent.** The mailer now goes through the
+   **Gmail API**, not SMTP: a Worker cannot open a raw SMTP connection to
+   Gmail, because the runtime drops the socket as soon as TLS is involved.
+   The API needs `MAIL_FROM`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` and
+   `GMAIL_REFRESH_TOKEN` on the Worker — `apps/api/README.md` has the steps.
+   Until they are set, `POST /test-email` answers 503.
 3. **Wayland portal activation and a real keychain round trip are unverified.**
    Sample navigation and Portuguese settings passed on Wayland; the X11 shortcut
    passed earlier.

@@ -179,16 +179,31 @@ it('authenticates preferences, applies the threshold, saves completion and ackno
   expect(rows("select * from notification_log where type='early_completion'")).toHaveLength(1)
 })
 
-it('sends a test through the same outbox and never returns SMTP credentials', async () => {
+it('sends a test through the same outbox and never returns the credentials', async () => {
   const { adapter, rows } = fixture()
-  const sendMail = vi.fn().mockResolvedValue({})
-  vi.doMock('nodemailer', () => ({ createTransport: () => ({ sendMail }) }))
+  const sent: string[] = []
+  const fetchMock = vi.fn(async (url: string) => {
+    if (String(url).includes('oauth2')) {
+      return new Response(JSON.stringify({ access_token: 'access-1', expires_in: 3600 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    sent.push(String(url))
+    return new Response(JSON.stringify({ id: 'sent-1' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })
+  })
+  vi.stubGlobal('fetch', fetchMock)
   try {
     const env = {
       DB: adapter,
       API_KEY: 'test',
-      SMTP_USER: 'fake@example.org',
-      SMTP_APP_PASSWORD: 'not-real',
+      MAIL_FROM: 'fake@example.org',
+      GMAIL_CLIENT_ID: 'client-id',
+      GMAIL_CLIENT_SECRET: 'client-secret',
+      GMAIL_REFRESH_TOKEN: 'not-real',
     } as Env
     const req = () =>
       new Request('https://example.test/test-email', {
@@ -199,14 +214,12 @@ it('sends a test through the same outbox and never returns SMTP credentials', as
     expect((await api(req(), { ...env, DEMO_TIME_SCALE: '60' }, 1)).status).toBe(503)
     const response = await api(req(), env, 1)
     expect(await response.json()).toEqual({ ok: true })
-    expect(sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({ to: 'a@example.org', subject: 'WEFT · Test email' }),
-    )
+    expect(sent).toEqual(['https://gmail.googleapis.com/gmail/v1/users/me/messages/send'])
     expect(rows('select status, attempts from notification_log')).toEqual([
       { status: 'sent', attempts: 1 },
     ])
   } finally {
-    vi.doUnmock('nodemailer')
+    vi.unstubAllGlobals()
   }
 })
 

@@ -13,7 +13,8 @@ import {
   type InboxItem,
 } from '@weft/shared'
 import { clockConfigFrom } from './clock'
-import { preferences, flushEmail, smtp } from './delivery'
+import { preferences, flushEmail } from './delivery'
+import { gmail } from './gmail'
 import type { Env } from './env'
 
 const stepQuery = `SELECT id,run_id runId,step_id stepId,title,estimate_minutes estimateMinutes,position,due_at dueAt,
@@ -165,7 +166,7 @@ export async function api(request: Request, env: Env, now: number) {
     return reply({ ok: true })
   }
   if (path === '/test-email' && recipientEmail) {
-    if (env.DEMO_TIME_SCALE || !env.SMTP_USER || !env.SMTP_APP_PASSWORD)
+    if (env.DEMO_TIME_SCALE || !env.MAIL_FROM || !env.GMAIL_REFRESH_TOKEN)
       return reply({ ok: false }, 503)
     const id = crypto.randomUUID()
     await db
@@ -174,7 +175,7 @@ export async function api(request: Request, env: Env, now: number) {
       )
       .bind(id, 'test:' + id, now, recipientEmail)
       .run()
-    return reply({ ok: await flushEmail(db, now, smtp(env), id) })
+    return reply({ ok: await flushEmail(db, now, gmail(env), id) })
   }
   return invalid()
 }
