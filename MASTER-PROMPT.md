@@ -1,0 +1,122 @@
+# Master prompt — resume WEFT work in a new chat
+
+Paste everything below the line into a new Claude Code chat, started in
+`/home/anshuman/Documents/larger-projects/puja-system/system-main`.
+
+---
+
+You are continuing the **WEFT** project: a desktop app for a clothing brand
+where workflows repeat on a schedule, each workflow is a list of steps with
+deadlines, and finishing a step early banks minutes.
+
+## Read these first, in this order
+
+1. `AGENTS.md` — the development guide: commands and the hard boundaries.
+2. `HANDOFF.md` — what is done, what is verified, and what is still open.
+3. `CONTRIBUTING.md` — branching, commit format, CI/CD conventions.
+
+Read them before touching anything. `docs/architecture.md` and
+`docs/local-development.md` are the original scaffold and **lag the
+implementation** — they are not the spec.
+
+## Where things are
+
+| What | Where |
+| --- | --- |
+| This repository (the app) | `/home/anshuman/Documents/larger-projects/puja-system/system-main` |
+| Design notes (the vault) | `/home/anshuman/Documents/larger-projects/puja-system/system-notes/WEFT---Social-Media-Manager/puja/` |
+| Jira | `https://n3wleaf.atlassian.net/browse/KAN-nn` |
+
+The vault is the reasoning behind the decisions. The code is the truth about
+what exists.
+
+## Current state
+
+- Branch `feat/packaging-and-icons` at `7e55db8`, **pushed**. `main` is still at
+  `51ff838`, so this feature branch is **not merged yet**.
+- Working tree clean. 338 tests in 29 files, all passing.
+- The Worker is a real Cloudflare Worker now: it owns the one-minute cron, the
+  tick, the outbox and the notification pipeline, against D1 with migrations
+  through `0003_delivery.sql`.
+- The Electron app is a real client: it polls `GET /state`, writes through the
+  API, keeps a disposable `snapshot.sqlite` cache in `userData`, and has the
+  tray, the global shortcut, the settings screen and the packaged installers.
+- `packages/shared` holds the pure rules and the injected `Clock`.
+
+## Commands that matter
+
+```bash
+pnpm install --frozen-lockfile   # and `pnpm run setup` for a fresh checkout
+pnpm run verify                   # typecheck + lint + format + tests
+pnpm run test:coverage            # the 80% gate on packages/shared
+pnpm run build                    # Worker dry-run + the desktop bundles
+pnpm exec vitest run focus scheduler   # targeted tests
+pnpm --dir apps/api run dev:demo  # local Worker on the accelerated clock
+pnpm --dir apps/api run db:migrate:local
+pnpm --dir apps/desktop run build:linux
+```
+
+Run the Worker locally against disposable D1 for tests. For cloud-mode
+development set `WEFT_STATE_SOURCE=cloud`, `WEFT_API_URL` and `WEFT_API_KEY`
+in the Electron main-process environment.
+
+## Boundaries — do not break these
+
+- `packages/shared` owns pure rules and types only: inject a `Clock`, test with
+  `ManualClock`, keep SQL, Electron and wall-clock reads out.
+- `apps/api` owns D1 and the scheduled tick. Store UTC milliseconds. Add
+  **forward** migrations after `0002` and preserve existing rows — never repeat
+  the destructive table replacement `0002` did.
+- `apps/desktop` is Electron main → isolated preload → React. Credentials and
+  network calls stay in main; the preload exposes typed operations only.
+  Development defaults to in-memory samples; a packaged app requires cloud mode.
+- Strict TypeScript, small modules, immutable updates, colocated Vitest tests.
+  **Write the failing test first.**
+- **Do not deploy, push, publish, update Jira or change production without
+  explicit approval.** Relevant `main`-branch changes can deploy on their own.
+
+## Still open
+
+Work through these in order; each is a real, named gap.
+
+1. **Production deployment is pending.** The Worker is not deployed to
+   production. `DEPLOY_WORKER` is a repository variable and the first deploy is
+   a manual run of the **Deploy Worker** workflow from `main`.
+2. **No real email has ever been sent.** SMTP was mocked. Verify the KAN-47
+   sender prerequisites, then run a separately authorised Gmail delivery check
+   with `SMTP_USER` and `SMTP_APP_PASSWORD` in the Worker secrets.
+3. **Wayland portal activation and a real keychain round trip are unverified.**
+   Sample navigation and Portuguese settings passed on Wayland; the X11 shortcut
+   passed earlier.
+4. **Windows NSIS and Intel/Apple Silicon macOS DMGs have never been built.**
+   The workflow uploads installers as Actions artifacts; there is **no public
+   release job**. Before public distribution: Windows Authenticode signing and
+   timestamping, Apple Developer ID signing, hardened runtime, notarization and
+   stapling.
+5. **DEB installation on Debian is untested**, and the GitHub noreply maintainer
+   address needs confirming before distribution.
+6. **KAN-68/69** — history retention and protected-workflow rules are
+   outstanding, and there is no automated history deletion.
+7. **KAN-40** (reports) is deferred.
+8. Native tray interactions, notification clicks and login behaviour still need
+   platform checks.
+9. Some validation, system and error messages are still English; the Portuguese
+   pass is partial.
+10. Detailed cloud timeline queries need connectivity to work.
+
+## Two traps that will bite you
+
+- **The design notes have drifted from the code.** The vault says the early
+  threshold is 15% and that a run closes only when *all* steps are completed.
+  The code uses **30%** and lets **the last step end the run**. The code is
+  right; the notes are stale. Fix the notes, not the code.
+- **Electron 45 does not download its binary during `pnpm install`.** It is an
+  explicit `pnpm run setup` step. npm 12 and pnpm 11 also block dependency
+  install scripts by default; `pnpm-workspace.yaml` already allows the three
+  that are needed.
+
+## Before you claim anything is done
+
+`pnpm run verify` green, `pnpm run test:coverage` at or above the 80% gate,
+`pnpm run build` clean, and the behaviour actually exercised — not just
+typechecked. Say plainly what you verified and what you did not.
