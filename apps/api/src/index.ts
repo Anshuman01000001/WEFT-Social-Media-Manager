@@ -1,5 +1,6 @@
 import { api } from './api'
-import { flushEmail, smtp } from './delivery'
+import { flushEmail } from './delivery'
+import { gmail } from './gmail'
 import { clockConfigFrom, clockFor } from './clock'
 import { tick } from './scheduler'
 import type { Env } from './env'
@@ -46,6 +47,6 @@ export default {
   ): Promise<void> {
     const now = clockFor(env).now()
     await tick(env.DB, now, clockConfigFrom(env).scale)
-    if (!env.DEMO_TIME_SCALE) await flushEmail(env.DB, now, smtp(env))
+    if (!env.DEMO_TIME_SCALE) await flushEmail(env.DB, now, gmail(env))
   },
 } satisfies ExportedHandler<Env>

@@ -10,15 +10,14 @@ export interface Env {
   DB: D1Database
   /** Shared secret the desktop app presents as a bearer token. */
   API_KEY: string
-  /** The Gmail account that sends the notification email. */
-  SMTP_USER: string
-  /** The Gmail App Password for that account. */
-  SMTP_APP_PASSWORD: string
-  /**
-   * Set to log the SMTP conversation to the Worker logs. nodemailer hides the
-   * credentials, but not the message, so it is only asked for.
-   */
-  SMTP_DEBUG?: string
+  /** The Gmail account the messages are sent from. */
+  MAIL_FROM: string
+  /** The OAuth client id of the Google Cloud project. */
+  GMAIL_CLIENT_ID: string
+  /** The OAuth client secret of the Google Cloud project. */
+  GMAIL_CLIENT_SECRET: string
+  /** The long-lived token that lets the Worker act as that account. */
+  GMAIL_REFRESH_TOKEN: string
   /**
    * Demo mode only: how many times faster than real time the clock runs.
    * Set under `[env.demo]` in wrangler.toml and nowhere else, so the

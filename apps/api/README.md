@@ -19,6 +19,51 @@ pnpm dev
 Secrets come from `.dev.vars` (copy `.dev.vars.example`). They are
 gitignored; the deployed worker gets them with `wrangler secret put`.
 
+## Sending mail
+
+The Worker sends through the **Gmail API**, not through SMTP. A Worker cannot
+open a raw SMTP connection to Gmail: the runtime drops the socket as soon as
+TLS is involved, before the server sends anything back. The Gmail API is
+plain HTTPS, so it works from a Worker the way any other request does.
+
+Four secrets are needed:
+
+| Secret                | What it is                                                    |
+| --------------------- | ------------------------------------------------------------- |
+| `MAIL_FROM`           | the Gmail address the messages are sent from                  |
+| `GMAIL_CLIENT_ID`     | the OAuth client id of the Google Cloud project               |
+| `GMAIL_CLIENT_SECRET` | the OAuth client secret                                       |
+| `GMAIL_REFRESH_TOKEN` | the long-lived token that lets the Worker act as that account |
+
+### Getting them
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a
+   project and enable the **Gmail API** for it.
+2. Under _APIs & Services → Credentials_, create an **OAuth client ID** of
+   type _Desktop app_. Note the client id and the client secret.
+3. Open the [OAuth 2.0 Playground](https://developers.google.com/oauthplayground),
+   open the gear menu, and paste in the client id and secret.
+4. In _Step 1_, enter the scope `https://mail.google.com/` and click
+   _Authorize API_. Sign in as the account that should send the mail.
+5. In _Step 2_, click _Exchange authorization code for tokens_. The
+   **refresh token** is what the Worker needs - copy it.
+
+Then give them to the Worker:
+
+```bash
+cd apps/api
+pnpm exec wrangler secret put MAIL_FROM
+pnpm exec wrangler secret put GMAIL_CLIENT_ID
+pnpm exec wrangler secret put GMAIL_CLIENT_SECRET
+pnpm exec wrangler secret put GMAIL_REFRESH_TOKEN
+```
+
+The access token is short-lived, so the Worker exchanges the refresh token
+for a new one as needed and keeps it until it is nearly expired.
+
+The recipient address is not a secret: it is set from the app's Settings
+screen and lives in the `settings` table in D1.
+
 ## Demo mode (development only)
 
 The whole worker on your machine, on a clock running 60 times faster than real
