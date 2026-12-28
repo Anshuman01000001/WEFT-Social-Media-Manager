@@ -8,6 +8,7 @@
 import type {
   CompleteStepResult,
   Connection,
+  ConnectionTarget,
   LiveState,
   SaveWorkflowResult,
   StateSourceKind,
@@ -22,6 +23,8 @@ export interface WeftStateApi {
   /** The last snapshot the main process has, or null before the first sync. */
   get(): Promise<LiveState | null>
   getConnection(): Promise<Connection>
+  /** Which Worker the app is talking to, and whether the environment pinned it. */
+  target(): Promise<ConnectionTarget>
   /** Called with every fresh snapshot. Returns the function that stops listening. */
   onState(listener: (state: LiveState) => void): () => void
   /** Called whenever the connection changes. Returns the function that stops listening. */
@@ -38,7 +41,7 @@ export interface WeftStateApi {
 
 export interface WeftApi {
   history?(id: string, status: string, offset: number): Promise<import('@weft/shared').UsagePage>
-  connect?(url: string, key: string): Promise<'connected' | 'invalid' | 'locked'>
+  connect?(url: string, key: string): Promise<'connected' | 'invalid' | 'locked' | 'pinned'>
   login?(value?: boolean): Promise<boolean | null>
   count?(value: number): Promise<void>
   onLive?(listener: (runId?: string) => void): () => void

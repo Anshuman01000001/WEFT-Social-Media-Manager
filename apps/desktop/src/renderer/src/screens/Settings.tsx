@@ -1,5 +1,6 @@
 import { Connect } from './Connect'
 import { useEffect, useState } from 'react'
+import type { ConnectionTarget } from '@weft/shared'
 import { useText, useTimeFormat, clockTime, displayDate } from '../app/timeFormat'
 import { useLiveStore } from '../state/liveStore'
 import { Button } from '../components/ui/button'
@@ -18,11 +19,16 @@ export function Settings() {
   const [email, setEmail] = useState<string>()
   const [percent, setPercent] = useState<string>()
   const [login, setLogin] = useState<boolean | null>(null)
+  const [target, setTarget] = useState<ConnectionTarget | null>(null)
   useEffect(() => {
     void window.weft
       ?.login?.()
       .then(setLogin)
       .catch(() => setLogin(null))
+    void window.weft?.state
+      ?.target?.()
+      .then(setTarget)
+      .catch(() => setTarget(null))
   }, [])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -199,6 +205,12 @@ export function Settings() {
           <summary className="cursor-pointer text-sm">
             {t('Worker connection', 'Conexão com o Worker')} ·{' '}
             {online ? t('Connected', 'Conectado') : 'Offline'}
+            {target?.origin && (
+              <>
+                {' · '}
+                <code className="font-mono break-all">{target.origin}</code>
+              </>
+            )}
           </summary>
           <Connect />
         </details>

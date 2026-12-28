@@ -55,6 +55,7 @@ export function registerStateBridge(
   handle(STATE_CHANNELS.config, () => ({ stateSource }))
   handle(STATE_CHANNELS.getState, () => lastState)
   handle(STATE_CHANNELS.getConnection, () => connection)
+  handle(STATE_CHANNELS.target, () => cloud?.target() ?? { origin: null, pinned: false })
 
   const notConnected: WriteFailure = {
     ok: false,

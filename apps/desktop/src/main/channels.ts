@@ -17,6 +17,8 @@ export const STATE_CHANNELS = {
   getState: 'weft:state:get',
   /** invoke() -> Connection */
   getConnection: 'weft:connection:get',
+  /** invoke() -> ConnectionTarget: which Worker, and whether it is pinned */
+  target: 'weft:connection:target',
   /** main -> renderer push: LiveState, after every successful GET /state */
   state: 'weft:state',
   /** main -> renderer push: Connection, whenever it changes */

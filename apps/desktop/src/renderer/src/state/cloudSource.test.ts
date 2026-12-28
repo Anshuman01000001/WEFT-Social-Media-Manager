@@ -15,6 +15,7 @@ function fakeBridge(initial: LiveState | null) {
     config: async () => ({ stateSource: 'cloud' }),
     get: async () => initial,
     getConnection: async () => live,
+    target: async () => ({ origin: null, pinned: false }),
     onState: (fn) => {
       stateListeners.add(fn)
       return () => stateListeners.delete(fn)
