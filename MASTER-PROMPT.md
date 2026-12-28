@@ -21,11 +21,11 @@ implementation** — they are not the spec.
 
 ## Where things are
 
-| What | Where |
-| --- | --- |
-| This repository (the app) | `/home/anshuman/Documents/larger-projects/puja-system/system-main` |
-| Design notes (the vault) | `/home/anshuman/Documents/larger-projects/puja-system/system-notes/WEFT---Social-Media-Manager/puja/` |
-| Jira | `https://n3wleaf.atlassian.net/browse/KAN-nn` |
+| What                      | Where                                                                                                 |
+| ------------------------- | ----------------------------------------------------------------------------------------------------- |
+| This repository (the app) | `/home/anshuman/Documents/larger-projects/puja-system/system-main`                                    |
+| Design notes (the vault)  | `/home/anshuman/Documents/larger-projects/puja-system/system-notes/WEFT---Social-Media-Manager/puja/` |
+| Jira                      | `https://n3wleaf.atlassian.net/browse/KAN-nn`                                                         |
 
 The vault is the reasoning behind the decisions. The code is the truth about
 what exists.
@@ -107,7 +107,7 @@ Work through these in order; each is a real, named gap.
 ## Two traps that will bite you
 
 - **The design notes have drifted from the code.** The vault says the early
-  threshold is 15% and that a run closes only when *all* steps are completed.
+  threshold is 15% and that a run closes only when _all_ steps are completed.
   The code uses **30%** and lets **the last step end the run**. The code is
   right; the notes are stale. Fix the notes, not the code.
 - **Electron 45 does not download its binary during `pnpm install`.** It is an
