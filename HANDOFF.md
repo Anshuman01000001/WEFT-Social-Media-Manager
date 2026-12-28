@@ -13,7 +13,7 @@ Read the four In Progress issues through the local Codex Atlassian MCP connectio
 
 ## Local implementation since c048fb3
 
-- KAN-53 and KAN-20 — Cloud workflow creation, edits, reordering and soft deletion use authenticated D1 batches. Active runs retain their step snapshots. Settings include appearance and connection setup. Electron main encrypts credentials in `worker.enc` using safeStorage and refuses Linux plaintext fallback. A complete environment pair overrides the saved connection.
+- KAN-53 and KAN-20 — Cloud workflow creation, edits, reordering and soft deletion use authenticated D1 batches. Active runs retain their step snapshots. Settings include appearance and connection setup. Electron main encrypts credentials in `worker.enc` using safeStorage and refuses Linux plaintext fallback. A complete environment pair overrides the saved connection **and pins the app**: a connection made in the app cannot replace it, and the settings screen names the Worker in use.
 - KAN-67 — Workflow change history includes archived workflows. Restore a workflow or a removed step from History. The full change log currently travels with each state refresh.
 - KAN-43 and KAN-44 — Usage dashboard, workflow timeline, status filters, run statistics and paginated history. Detailed cloud timeline queries need connectivity. KAN-40 reports are deferred. KAN-68/69 retention and protection rules remain outstanding. No automated history deletion.
 - KAN-61 — Single instance, tray count and notification pause, notification click-through to a run and packaged Windows/macOS login preference. Native tray interactions, notification clicks and login behavior still need platform checks.

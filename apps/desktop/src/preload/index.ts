@@ -2,6 +2,7 @@ import type {
   CompleteStepResult,
   UsagePage,
   Connection,
+  ConnectionTarget,
   LiveState,
   SaveWorkflowResult,
   StateSourceKind,
@@ -35,7 +36,7 @@ const api: WeftApi = {
   count: (value) => ipcRenderer.invoke(STATE_CHANNELS.count, value) as Promise<void>,
   connect: (url, key) =>
     ipcRenderer.invoke(STATE_CHANNELS.setup, url, key) as Promise<
-      'connected' | 'invalid' | 'locked'
+      'connected' | 'invalid' | 'locked' | 'pinned'
     >,
   onLive: (listener) => listen(STATE_CHANNELS.live, listener),
   settings: (value, test) =>
@@ -47,6 +48,7 @@ const api: WeftApi = {
       ipcRenderer.invoke(STATE_CHANNELS.config) as Promise<{ stateSource: StateSourceKind }>,
     get: () => ipcRenderer.invoke(STATE_CHANNELS.getState) as Promise<LiveState | null>,
     getConnection: () => ipcRenderer.invoke(STATE_CHANNELS.getConnection) as Promise<Connection>,
+    target: () => ipcRenderer.invoke(STATE_CHANNELS.target) as Promise<ConnectionTarget>,
     onState: (listener) => listen<LiveState>(STATE_CHANNELS.state, listener),
     onConnection: (listener) => listen<Connection>(STATE_CHANNELS.connection, listener),
     completeStep: (stepRunId) =>

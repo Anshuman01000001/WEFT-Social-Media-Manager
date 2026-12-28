@@ -1,5 +1,5 @@
 import { notificationsPaused, setCount } from './tray'
-import { loadCredentials, remember } from './credentials'
+import { loadConnection, remember } from './credentials'
 import { credentials, readCache, writeCache } from './storage'
 import type {
   SaveWorkflowResult,
@@ -15,7 +15,8 @@ import type { StateBridge } from './stateBridge'
 
 export function connectCloud(bridge: StateBridge, showLive: (runId?: string) => void) {
   const dir = app.getPath('userData')
-  let pair = loadCredentials()
+  const { pair: initial, pinned } = loadConnection()
+  let pair = initial
   const cached = pair ? readCache(dir, pair) : null
   let lastSyncAt = cached?.lastSyncAt ?? null
   if (cached) bridge.publishState(cached.state)
@@ -130,6 +131,10 @@ export function connectCloud(bridge: StateBridge, showLive: (runId?: string) => 
           new URLSearchParams({ status, offset: String(offset) }),
       ),
     async setup(base: string, key: string) {
+      // The environment pinned the Worker this app was launched with. A
+      // connection made here cannot replace it without silently ignoring
+      // the address the app was started with.
+      if (pinned) return 'pinned'
       const candidate = credentials(base, key, app.isPackaged)
       if (!candidate) return 'invalid'
       const state = await request<Snapshot>('/state', undefined, 'GET', candidate)
@@ -143,6 +148,8 @@ export function connectCloud(bridge: StateBridge, showLive: (runId?: string) => 
       showOS(state)
       return 'connected'
     },
+    /** Which Worker the app is talking to, for the settings screen. */
+    target: () => ({ origin: pair?.origin ?? null, pinned }),
     save: (draft: WorkflowDraft) =>
       write<SaveWorkflowResult>(
         draft.id ? '/workflows/' + encodeURIComponent(draft.id) : '/workflows',

@@ -1,6 +1,7 @@
 import { Connect } from './Connect'
 import { useEffect, useState } from 'react'
 import { useText, useTimeFormat, clockTime, displayDate } from '../app/timeFormat'
+import { useTarget } from '../state/targetStore'
 import { useLiveStore } from '../state/liveStore'
 import { Button } from '../components/ui/button'
 
@@ -15,6 +16,7 @@ export function Settings() {
   const t = useText()
   const { zone, format, order, language, theme } = useTimeFormat()
   const { source, state, connection } = useLiveStore()
+  const target = useTarget()
   const [email, setEmail] = useState<string>()
   const [percent, setPercent] = useState<string>()
   const [login, setLogin] = useState<boolean | null>(null)
@@ -199,6 +201,12 @@ export function Settings() {
           <summary className="cursor-pointer text-sm">
             {t('Worker connection', 'Conexão com o Worker')} ·{' '}
             {online ? t('Connected', 'Conectado') : 'Offline'}
+            {target?.origin && (
+              <>
+                {' · '}
+                <code className="font-mono break-all">{target.origin}</code>
+              </>
+            )}
           </summary>
           <Connect />
         </details>

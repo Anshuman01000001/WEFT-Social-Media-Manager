@@ -62,7 +62,9 @@ pnpm --dir apps/desktop run build:linux
 
 Run the Worker locally against disposable D1 for tests. For cloud-mode
 development set `WEFT_STATE_SOURCE=cloud`, `WEFT_API_URL` and `WEFT_API_KEY`
-in the Electron main-process environment.
+in the Electron main-process environment. A complete environment pair
+**pins** the app: the settings screen names the Worker in use, and a
+connection made in the app cannot replace it.
 
 ## Boundaries — do not break these
 

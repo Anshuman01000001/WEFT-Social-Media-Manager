@@ -79,6 +79,22 @@ export type Connection =
   | { status: 'offline'; needsSetup?: boolean; lastSyncAt: number | null; message: string }
 
 /**
+ * Which Worker the app is talking to.
+ *
+ * The app can be pointed at a Worker two ways: an environment pair
+ * (`WEFT_API_URL` and `WEFT_API_KEY`), or a connection saved in the OS
+ * keychain. The environment wins, and it *pins* the app: a connection made
+ * in the app cannot replace it, because that would silently ignore the
+ * address the app was launched with.
+ */
+export interface ConnectionTarget {
+  /** The Worker origin in use, or null when there is no connection yet. */
+  origin: string | null
+  /** True when the environment pinned the connection. */
+  pinned: boolean
+}
+
+/**
  * Where the app's data comes from. `sample` is development only; a packaged
  * app is always `cloud`.
  */

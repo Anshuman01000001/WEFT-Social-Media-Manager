@@ -1,11 +1,16 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useEffect, type FormEvent } from 'react'
 import { useText } from '../app/timeFormat'
 import { Button } from '../components/ui/button'
+import { refreshTarget, useTarget } from '../state/targetStore'
 
 export function Connect() {
   const t = useText()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const target = useTarget()
+  useEffect(() => {
+    refreshTarget()
+  }, [])
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
@@ -23,8 +28,19 @@ export function Connect() {
             'Desbloqueie o chaveiro do sistema para salvar a conexão.',
           ),
         )
+      else if (result === 'pinned')
+        setError(
+          t(
+            'This Worker is pinned by WEFT_API_URL. Unset it to use another one.',
+            'Este Worker está fixado por WEFT_API_URL. Remova-o para usar outro.',
+          ),
+        )
       else if (result !== 'connected') throw Error()
-      else setError(t('Connected.', 'Conectado.'))
+      else {
+        setError(t('Connected.', 'Conectado.'))
+        // The main process now points at a different Worker.
+        refreshTarget()
+      }
     } catch {
       setError(
         t(
@@ -36,19 +52,43 @@ export function Connect() {
       setBusy(false)
     }
   }
+  const pinned = target?.pinned === true
   return (
     <form
       className="bg-card mx-auto grid w-full max-w-md gap-4 rounded-lg border p-6 text-sm [&_input]:mt-1 [&_input]:block [&_input]:w-full [&_input]:rounded-md [&_input]:border [&_input]:bg-background [&_input]:p-2"
       onSubmit={(e) => void submit(e)}
     >
       <h1 className="text-xl font-semibold">{t('Connect to WEFT', 'Conectar ao WEFT')}</h1>
+      <p className="text-muted-foreground">
+        {target?.origin ? (
+          <>
+            {t('Using', 'Usando')} <code className="font-mono break-all">{target.origin}</code>
+          </>
+        ) : (
+          t('No Worker configured yet.', 'Nenhum Worker configurado ainda.')
+        )}
+      </p>
+      {pinned && (
+        <p role="status" className="text-muted-foreground">
+          {t(
+            'WEFT_API_URL pinned this session. Unset it to choose another Worker.',
+            'WEFT_API_URL fixou esta sessão. Remova-o para escolher outro Worker.',
+          )}
+        </p>
+      )}
       <label>
         {t('Worker URL', 'URL do Worker')}
-        <input name="url" type="url" required placeholder="https://…workers.dev" />
+        <input
+          name="url"
+          type="url"
+          required
+          placeholder="https://…workers.dev"
+          disabled={pinned}
+        />
       </label>
       <label>
         {t('API key', 'Chave da API')}
-        <input name="key" type="password" required autoComplete="off" />
+        <input name="key" type="password" required autoComplete="off" disabled={pinned} />
       </label>
       <p className="text-muted-foreground">
         {t(
@@ -57,7 +97,7 @@ export function Connect() {
         )}
       </p>
       {error && <p role="alert">{error}</p>}
-      <Button disabled={busy}>
+      <Button disabled={busy || pinned}>
         {busy ? t('Connecting…', 'Conectando…') : t('Connect', 'Conectar')}
       </Button>
     </form>
