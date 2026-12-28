@@ -1,3 +1,6 @@
+import { latestRuns, history } from './usage'
+import { workflowRequest } from './workflows'
+import type { WorkflowChange } from '@weft/shared'
 import {
   classifyCompletion,
   canComplete,
@@ -38,7 +41,7 @@ async function snapshot(env: Env, now: number): Promise<Snapshot> {
   )
   const notifications = await rows<
     InboxItem & { status: string }
-  >(`SELECT n.id,n.channel,n.type,n.status,n.created_at createdAt,coalesce(w.name,'WEFT') workflow,s.title step
+  >(`SELECT n.id,n.run_id runId,n.channel,n.type,n.status,n.created_at createdAt,coalesce(w.name,'WEFT') workflow,s.title step
  FROM notification_log n LEFT JOIN runs r ON n.run_id=r.id LEFT JOIN workflows w ON w.id=r.workflow_id LEFT JOIN step_runs s ON n.step_run_id=s.id
  WHERE n.id IN (SELECT id FROM notification_log WHERE channel='os' AND status='pending' ORDER BY created_at LIMIT 50)
  OR n.id IN (SELECT id FROM notification_log WHERE channel='in_app' OR (channel='email' AND status='failed')
@@ -46,6 +49,13 @@ async function snapshot(env: Env, now: number): Promise<Snapshot> {
  ORDER BY n.created_at DESC,n.rowid DESC`)
   return {
     clock: clockConfigFrom(env),
+    latest: await latestRuns(db),
+    archived: await rows('SELECT id,name FROM workflows WHERE deleted_at IS NOT NULL'),
+    changes: (
+      await rows<Omit<WorkflowChange, 'detail'> & { detail: string }>(
+        'SELECT id,workflow_id workflowId,at,kind,step_id stepId,detail FROM workflow_changes ORDER BY at,rowid',
+      )
+    ).map((c) => ({ ...c, detail: JSON.parse(c.detail) })),
     generatedAt: now,
     workflows: workflows.map((w) => ({ ...w, isActive: Boolean(w.isActive) })),
     steps,
@@ -104,6 +114,11 @@ export async function api(request: Request, env: Env, now: number) {
   if (!env.API_KEY || request.headers.get('Authorization') !== 'Bearer ' + env.API_KEY)
     return reply({ ok: false }, 401)
   if (request.method === 'GET' && path === '/state') return reply(await snapshot(env, now))
+  if (request.method === 'GET' && path.startsWith('/history/'))
+    return reply(
+      await history(env.DB, decodeURIComponent(path.slice(9)), new URL(request.url).searchParams),
+    )
+  if (path.startsWith('/workflows')) return workflowRequest(request, env.DB, now)
   if (request.method !== 'POST') return invalid()
   const db = env.DB
   const match = /^\/step-runs\/([^/]+)\/complete$/.exec(path)

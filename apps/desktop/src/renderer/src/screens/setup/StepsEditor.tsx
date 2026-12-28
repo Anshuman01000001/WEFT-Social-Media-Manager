@@ -168,7 +168,7 @@ function SortableStep({
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
-          aria-label={`Drag ${name} to reorder`}
+          aria-label={t(`Drag ${name} to reorder`, `Arraste ${name} para reordenar`)}
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 cursor-grab touch-none rounded-sm outline-none focus-visible:ring-[3px] active:cursor-grabbing"
         >
           <GripVertical aria-hidden className="size-4" />
@@ -180,7 +180,7 @@ function SortableStep({
         {open ? (
           <>
             <input
-              aria-label={`Step ${n} name`}
+              aria-label={t(`Step ${n} name`, `Nome da etapa ${n}`)}
               aria-invalid={invalid || undefined}
               value={step.title}
               onChange={(e) => onUpdate({ title: e.target.value })}
@@ -188,7 +188,7 @@ function SortableStep({
               className={cn(inputClass, 'min-w-0 flex-1')}
             />
             <input
-              aria-label={`Step ${n} hours`}
+              aria-label={t(`Step ${n} hours`, `Horas da etapa ${n}`)}
               inputMode="numeric"
               value={step.hours}
               onChange={(e) => onUpdate({ hours: e.target.value })}
@@ -196,7 +196,7 @@ function SortableStep({
             />
             <span className="text-muted-foreground text-sm">h</span>
             <input
-              aria-label={`Step ${n} minutes`}
+              aria-label={t(`Step ${n} minutes`, `Minutos da etapa ${n}`)}
               inputMode="numeric"
               value={step.minutes}
               onChange={(e) => onUpdate({ minutes: e.target.value })}
@@ -208,7 +208,7 @@ function SortableStep({
           <button
             type="button"
             onClick={onOpen}
-            aria-label={`Open step ${n}: ${name}`}
+            aria-label={t(`Open step ${n}: ${name}`, `Abrir etapa ${n}: ${name}`)}
             className="hover:bg-accent/60 focus-visible:ring-ring/50 min-w-0 flex-1 truncate rounded-sm px-1 py-0.5 text-left text-sm outline-none focus-visible:ring-[3px]"
           >
             {name}
@@ -222,7 +222,7 @@ function SortableStep({
         <button
           type="button"
           onClick={onRemove}
-          aria-label={`Remove step ${n}`}
+          aria-label={t(`Remove step ${n}`, `Remover etapa ${n}`)}
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm outline-none focus-visible:ring-[3px]"
         >
           <X aria-hidden className="size-4" />

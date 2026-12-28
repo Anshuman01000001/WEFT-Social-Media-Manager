@@ -1,3 +1,4 @@
+import { createTray } from './tray'
 import { join } from 'node:path'
 import { STATE_CHANNELS } from './channels'
 import { BrowserWindow, app, shell, globalShortcut } from 'electron'
@@ -61,43 +62,52 @@ if (process.platform === 'linux') {
 }
 app.on('will-quit', () => globalShortcut.unregisterAll())
 
-app.whenReady().then(() => {
-  // The package is scoped (@weft/desktop), but the app on screen is WEFT.
-  // Without this the user-data folder is ".config/@weft/desktop".
-  app.setName('WEFT')
+function showLive(runId?: string) {
+  const win = BrowserWindow.getAllWindows()[0]
+  if (!win) {
+    createWindow()
+    return
+  }
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+  win.webContents.send(STATE_CHANNELS.live, runId)
+}
 
-  // Required on Windows for notifications and taskbar grouping to work.
-  app.setAppUserModelId('com.weft.app')
-
-  // The live state's bridge to the renderer. KAN-53 drives `publishState`
-  // and `publishConnection` from its GET /state poll (see stateBridge.ts).
-  registerStateBridge(
-    () => BrowserWindow.getAllWindows()[0] ?? null,
-    stateSourceKind(process.env, app.isPackaged),
-  )
-
-  createWindow()
-
-  const registered = globalShortcut.register('CommandOrControl+Shift+Space', () => {
-    const win = BrowserWindow.getAllWindows()[0]
-    if (!win) {
-      createWindow()
-      return
-    }
-    if (win.isMinimized()) win.restore()
-    win.show()
-    win.focus()
-    win.webContents.send(STATE_CHANNELS.live)
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('second-instance', () => {
+    if (app.isReady()) showLive()
   })
-  if (!registered)
-    console.warn(
-      'WEFT global shortcut unavailable. Check shortcut conflicts or portal permissions.',
+  app.whenReady().then(() => {
+    // The package is scoped (@weft/desktop), but the app on screen is WEFT.
+    // Without this the user-data folder is ".config/@weft/desktop".
+    app.setName('WEFT')
+
+    // Required on Windows for notifications and taskbar grouping to work.
+    app.setAppUserModelId('com.weft.app')
+
+    // The live state's bridge to the renderer. KAN-53 drives `publishState`
+    // and `publishConnection` from its GET /state poll (see stateBridge.ts).
+    registerStateBridge(
+      () => BrowserWindow.getAllWindows()[0] ?? null,
+      stateSourceKind(process.env, app.isPackaged),
+      showLive,
     )
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
-})
 
+    createWindow()
+
+    createTray(() => showLive())
+    const registered = globalShortcut.register('CommandOrControl+Shift+Space', () => showLive())
+    if (!registered)
+      console.warn(
+        'WEFT global shortcut unavailable. Check shortcut conflicts or portal permissions.',
+      )
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
+}
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })

@@ -25,12 +25,18 @@ import {
 import { useNow } from './useNow'
 
 /** The Live workflows screen, wired to the live store and the clock. */
-export function LiveWorkflows(): JSX.Element {
+export function LiveWorkflows({ initialRunId }: { initialRunId?: string }): JSX.Element {
   const state = useLiveStore((s) => s.state)
   const connection = useLiveStore((s) => s.connection)
   const now = useNow(state?.clock)
   return (
-    <LiveWorkflowsView state={state} connection={connection} now={now} onComplete={completeStep} />
+    <LiveWorkflowsView
+      initialRunId={initialRunId}
+      state={state}
+      connection={connection}
+      now={now}
+      onComplete={completeStep}
+    />
   )
 }
 
@@ -79,11 +85,13 @@ function withEnding(
 
 /** The screen itself, from plain inputs. */
 export function LiveWorkflowsView({
+  initialRunId,
   state,
   connection,
   now,
   onComplete,
 }: {
+  initialRunId?: string
   state: LiveState | null
   connection: Connection
   now: number
@@ -125,7 +133,10 @@ export function LiveWorkflowsView({
   const rows = state ? buildRows(state, now) : []
 
   // The focused workflow: its run alone, the rest hidden (KAN-58).
-  const [focusedRunId, setFocusedRunId] = useState<string | null>(null)
+  const [focusedRunId, setFocusedRunId] = useState<string | null>(initialRunId ?? null)
+  useEffect(() => {
+    void window.weft?.count?.(rows.length).catch(() => undefined)
+  }, [rows.length])
 
   // Number keys jump between running workflows; Escape shows them all again.
   // The rows are read through a ref, so the listener is registered once
@@ -162,7 +173,13 @@ export function LiveWorkflowsView({
     const { title } = step
     const result = await onComplete(step.stepRunId)
     if (!result.ok) {
-      setNotice({ tone: 'error', text: `Couldn't save: ${result.message}. Nothing was changed.` })
+      setNotice({
+        tone: 'error',
+        text: t(
+          `Couldn't save: ${result.message}. Nothing was changed.`,
+          'Não foi possível salvar. Verifique a conexão.',
+        ),
+      })
       return
     }
     const { completedAt, dueAt, estimateMinutes: estimate } = result.stepRun
@@ -227,8 +244,11 @@ export function LiveWorkflowsView({
             'Sem conexão. As alterações só podem ser salvas quando a conexão voltar.',
           )}
           {connection.lastSyncAt !== null &&
-            ` Showing what the app last knew at ${formatTime(connection.lastSyncAt)}.`}{' '}
-          {connection.message}
+            t(
+              ` Showing what the app last knew at ${formatTime(connection.lastSyncAt)}.`,
+              ` Última atualização às ${formatTime(connection.lastSyncAt)}.`,
+            )}{' '}
+          {t(connection.message, 'Tentando reconectar.')}
         </p>
       )}
 

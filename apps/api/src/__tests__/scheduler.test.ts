@@ -209,3 +209,91 @@ it('sends a test through the same outbox and never returns SMTP credentials', as
     vi.doUnmock('nodemailer')
   }
 })
+
+it('creates, edits, archives and restores a workflow without changing its running snapshot', async () => {
+  const { adapter, rows, run } = fixture()
+  const call = (method: string, path: string, data?: unknown) =>
+    api(
+      new Request('https://example.test/' + path, {
+        method,
+        headers: { authorization: 'Bearer test' },
+        body: JSON.stringify(data),
+      }),
+      { DB: adapter, API_KEY: 'test' } as Env,
+      1000,
+    )
+  const draft = {
+    id: null,
+    name: 'Shoot',
+    icon: 'Camera',
+    color: '#336699',
+    isActive: true,
+    tag: null,
+    nextStartAt: 600000,
+    loopIntervalMinutes: 60,
+    steps: [
+      { id: null, title: 'Draft', estimateMinutes: 5 },
+      { id: null, title: 'Post', estimateMinutes: 10 },
+    ],
+  }
+  expect((await call('POST', 'workflows', { ...draft, steps: [] })).status).toBe(400)
+  const { workflowId: id } = (await (await call('POST', 'workflows', draft)).json()) as {
+    workflowId: string
+  }
+  expect(id).toBeTruthy()
+  const path = 'workflows/' + id
+  await run(600000)
+  const [one, two] = rows("select id from steps where workflow_id!='w' order by position")
+  const edit = {
+    ...draft,
+    id,
+    nextStartAt: 4200000,
+    steps: [{ ...draft.steps[1], id: two?.id, title: 'Publish' }],
+  }
+  expect(
+    (await call('PUT', path, { ...edit, steps: [{ ...edit.steps[0], id: 'a' }] })).status,
+  ).toBe(400)
+  expect((await call('PUT', path, edit)).status).toBe(200)
+  expect(
+    rows(
+      "select title from step_runs where run_id in (select id from runs where workflow_id!='w') order by position",
+    ),
+  ).toEqual([{ title: 'Draft' }, { title: 'Post' }])
+  expect((await call('DELETE', path)).status).toBe(200)
+  expect((await call('PUT', path, edit)).status).toBe(409)
+  expect((await call('POST', path + '/restore')).status).toBe(200)
+  expect(
+    (
+      await call('PUT', path, {
+        ...edit,
+        steps: [{ ...draft.steps[0], id: one?.id }, ...edit.steps],
+      })
+    ).status,
+  ).toBe(200)
+  const state = (await (await call('GET', 'state')).json()) as {
+    changes: { kind: string; detail: { restored?: boolean } }[]
+  }
+  expect(state.changes.map((c) => c.kind)).toContain('workflow_restored')
+  expect(state.changes.some((c) => c.detail.restored)).toBe(true)
+})
+
+it('keeps timed-out runs in the usage average and numbers filtered runs consistently', async () => {
+  const { adapter, run, db } = fixture()
+  await run(0)
+  await run(600000)
+  db.exec(
+    "UPDATE step_runs SET completed_at=660000,status='completed' WHERE position=2 AND due_at>600000",
+  )
+  await run(660000)
+  const res = await api(
+    new Request('https://example.test/history/w?status=completed', {
+      headers: { authorization: 'Bearer test' },
+    }),
+    { DB: adapter, API_KEY: 'test' } as Env,
+    660000,
+  )
+  expect(await res.json()).toMatchObject({
+    stats: { total: 2, passed: 1, failed: 1, average: 120000 },
+    runs: [{ sequence: 2, status: 'completed', duration: 180000 }],
+  })
+})

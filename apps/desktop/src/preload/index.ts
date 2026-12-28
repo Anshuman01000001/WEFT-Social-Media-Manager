@@ -1,5 +1,6 @@
 import type {
   CompleteStepResult,
+  UsagePage,
   Connection,
   LiveState,
   SaveWorkflowResult,
@@ -28,6 +29,14 @@ function listen<T>(channel: string, listener: (value: T) => void): () => void {
 }
 
 const api: WeftApi = {
+  history: (id, status, offset) =>
+    ipcRenderer.invoke(STATE_CHANNELS.history, id, status, offset) as Promise<UsagePage>,
+  login: (value) => ipcRenderer.invoke(STATE_CHANNELS.login, value) as Promise<boolean | null>,
+  count: (value) => ipcRenderer.invoke(STATE_CHANNELS.count, value) as Promise<void>,
+  connect: (url, key) =>
+    ipcRenderer.invoke(STATE_CHANNELS.setup, url, key) as Promise<
+      'connected' | 'invalid' | 'locked'
+    >,
   onLive: (listener) => listen(STATE_CHANNELS.live, listener),
   settings: (value, test) =>
     ipcRenderer.invoke(STATE_CHANNELS.settings, value, test) as Promise<boolean>,

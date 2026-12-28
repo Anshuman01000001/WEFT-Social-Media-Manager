@@ -156,14 +156,26 @@ export function WorkflowSetupView({
     setError(null)
     const result = await onDelete(row.workflow.id)
     if (result.ok) setUndo({ workflowId: row.workflow.id, name: row.workflow.name, ripe: false })
-    else setError(`Couldn't delete ${row.workflow.name}: ${result.message}. Nothing was changed.`)
+    else
+      setError(
+        t(
+          `Couldn't delete ${row.workflow.name}: ${result.message}. Nothing was changed.`,
+          `Não foi possível excluir ${row.workflow.name}.`,
+        ),
+      )
   }
 
   async function restore(): Promise<void> {
     if (!undo) return
     const result = await onRestore(undo.workflowId)
     if (result.ok) setUndo(null)
-    else setError(`Couldn't restore ${undo.name}: ${result.message}.`)
+    else
+      setError(
+        t(
+          `Couldn't restore ${undo.name}: ${result.message}.`,
+          `Não foi possível restaurar ${undo.name}.`,
+        ),
+      )
   }
 
   const editor = (row: SetupRow | null): JSX.Element => (
@@ -181,13 +193,21 @@ export function WorkflowSetupView({
 
   return (
     <section className="mx-auto flex max-w-4xl flex-col gap-4">
+      {connection.status === 'offline' && (
+        <p role="alert" className="rounded-md border border-amber-400 p-3 text-sm">
+          {t(
+            'Offline. Reconnect to make changes.',
+            'Sem conexão. Reconecte-se para fazer alterações.',
+          )}
+        </p>
+      )}
       <h1 className="sr-only">{t('Workflow setup', 'Configurar fluxos')}</h1>
 
       <div className="flex justify-end">
         <Button
           type="button"
           onClick={() => setEditing({ mode: 'new' })}
-          disabled={editing !== null}
+          disabled={editing !== null || connection.status === 'offline'}
           className="bg-blue-600 text-white hover:bg-blue-700"
         >
           <Plus aria-hidden /> {t('Add new workflow', 'Adicionar fluxo')}
@@ -199,7 +219,7 @@ export function WorkflowSetupView({
           <Search aria-hidden className="text-muted-foreground size-4" />
           <input
             type="search"
-            aria-label="Search workflows"
+            aria-label={t('Search workflows', 'Pesquisar fluxos')}
             placeholder={t('Search workflows…', 'Pesquisar fluxos…')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -267,7 +287,7 @@ export function WorkflowSetupView({
                 key={row.workflow.id}
                 row={row}
                 now={now}
-                disabled={editing !== null}
+                disabled={editing !== null || connection.status === 'offline'}
                 onEdit={() => {
                   setError(null)
                   setEditing({ mode: 'edit', workflowId: row.workflow.id })
@@ -364,7 +384,7 @@ function WorkflowRow({
         type="button"
         variant="ghost"
         size="icon"
-        aria-label={`Edit ${workflow.name}`}
+        aria-label={t(`Edit ${workflow.name}`, `Editar ${workflow.name}`)}
         disabled={disabled}
         onClick={onEdit}
       >

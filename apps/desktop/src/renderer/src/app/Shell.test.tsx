@@ -129,3 +129,117 @@ it('opens general settings and returns to Live via the desktop shortcut', async 
   act(() => shortcut())
   expect(await screen.findByRole('heading', { name: 'Live workflows' })).toBeInTheDocument()
 })
+
+import {
+  useLiveStore,
+  resetLiveStore,
+  connectSource,
+  saveWorkflow,
+  deleteWorkflow,
+} from '../state/liveStore'
+import { createSampleSource } from '../state/sampleSource'
+import { vi, afterEach } from 'vitest'
+afterEach(() => resetLiveStore())
+it('requires a connection before opening a new cloud profile', async () => {
+  useLiveStore.setState({
+    connection: { status: 'offline', needsSetup: true, message: '', lastSyncAt: null },
+  })
+  const before = window.weft
+  const connect = vi.fn().mockResolvedValue('locked')
+  window.weft = { connect } as unknown as Window['weft']
+  try {
+    render(<Shell />)
+    expect(screen.queryByLabelText('Open menu')).toBeNull()
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Worker URL'), 'https://example.org')
+    await user.type(screen.getByLabelText('API key'), 'test')
+    await user.click(screen.getByRole('button', { name: 'Connect' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/keychain/)
+    expect(connect).toHaveBeenCalledWith('https://example.org', 'test')
+  } finally {
+    window.weft = before
+  }
+})
+it('restores a removed step and archived workflow through History', async () => {
+  const stop = connectSource(createSampleSource({ latencyMs: 0 }))
+  const draft = {
+    id: null,
+    name: 'History test',
+    tag: null,
+    isActive: true,
+    color: '#112233',
+    icon: 'Camera',
+    nextStartAt: 4102444800000,
+    loopIntervalMinutes: 60,
+    steps: [
+      { id: null, title: 'Cut', estimateMinutes: 1 },
+      { id: null, title: 'Publish', estimateMinutes: 1 },
+    ],
+  }
+  const result = await saveWorkflow(draft)
+  if (!result.ok) throw Error(result.message)
+  const id = result.workflowId
+  const steps = () => useLiveStore.getState().state!.steps.filter((s) => s.workflowId === id)
+  await saveWorkflow({ ...draft, id, steps: steps().slice(1) })
+  await deleteWorkflow(id)
+  const { user, button } = setup()
+  await user.click(button)
+  await user.click(screen.getByRole('menuitemradio', { name: 'History & usage' }))
+  await user.click(await screen.findByRole('button', { name: 'Workflow schema' }))
+  await user.click(await screen.findByRole('button', { name: 'Restore workflow' }))
+  await user.click(await screen.findByRole('button', { name: 'Restore step' }))
+  await vi.waitFor(() => expect(steps().map((s) => s.title)).toEqual(['Cut', 'Publish']))
+  stop()
+})
+
+it('opens the specific running workflow from an OS notification', async () => {
+  const stop = connectSource(createSampleSource())
+  const state = useLiveStore.getState().state!
+  const run = state.runs.find(
+    (r) => state.workflows.find((w) => w.id === r.workflowId)?.name === 'Newsletter',
+  )!
+  const before = window.weft
+  let notify: (id: string) => void = () => {}
+  window.weft = {
+    onLive: (listener: (id: string) => void) => {
+      notify = listener
+      return () => {}
+    },
+  } as unknown as Window['weft']
+  try {
+    setup()
+    act(() => notify(run.id))
+    expect(await screen.findByRole('region', { name: 'Focused workflow' })).toHaveTextContent(
+      'Newsletter',
+    )
+  } finally {
+    window.weft = before
+    stop()
+  }
+})
+
+import { useTimeFormat } from './timeFormat'
+it('uses Portuguese navigation and offers a manual dark theme', async () => {
+  const { user } = setup()
+  await user.click(screen.getByRole('button', { name: 'General settings' }))
+  await user.selectOptions(screen.getByLabelText('Appearance'), 'dark')
+  expect(localStorage.getItem('weft-time')).toContain('"dark"')
+  await user.selectOptions(screen.getByLabelText('Language'), 'pt')
+  expect(screen.getByLabelText('Aparência')).toHaveValue('dark')
+  await user.click(screen.getByRole('button', { name: 'Abrir menu' }))
+  expect(screen.getByText('Histórico e uso')).toBeInTheDocument()
+  act(() => useTimeFormat.setState({ language: 'en', theme: 'system' }))
+})
+
+it('opens the usage timeline and filters without altering the total', async () => {
+  const stop = connectSource(createSampleSource())
+  const { user, button } = setup()
+  await user.click(button)
+  await user.click(screen.getByRole('menuitemradio', { name: 'History & usage' }))
+  await user.click(await screen.findByRole('button', { name: 'Newsletter' }))
+  expect(await screen.findByText(/Newsletter #1/)).toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('Run status'), 'timed_out')
+  expect(screen.getByText('No matching runs.')).toBeInTheDocument()
+  expect(screen.getByText('Total runs')).toBeInTheDocument()
+  stop()
+})

@@ -157,7 +157,22 @@ export function WorkflowEditor({
     savedNextStartAt: isNew ? undefined : initial.nextStartAt,
   })
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
-  const visible = showProblems ? check.problems : []
+  const visible = showProblems
+    ? check.problems.map((p) => {
+        const translated = {
+          name: 'Informe um nome de até 60 caracteres.',
+          tag: 'Informe uma etiqueta de até 30 caracteres.',
+          steps: 'Adicione pelo menos uma etapa.',
+          interval: `O intervalo deve ser maior que ${check.totalMinutes} minutos.`,
+          start: 'Selecione uma data e hora válidas para o início.',
+          step:
+            p.field === 'step'
+              ? `Etapa ${p.index + 1}: informe um nome de até 60 caracteres e pelo menos um minuto.`
+              : '',
+        }
+        return { ...p, message: t(p.message, translated[p.field]) }
+      })
+    : []
   const messagesFor = (field: string): string[] =>
     visible.filter((p) => p.field === field).map((p) => p.message)
   const stepProblems = new Map<number, string[]>()
@@ -200,7 +215,13 @@ export function WorkflowEditor({
     setSaveError(null)
     const result = await onSave(draft)
     setSaving(false)
-    if (!result.ok) setSaveError(`Couldn't save: ${result.message}. Nothing was changed.`)
+    if (!result.ok)
+      setSaveError(
+        t(
+          `Couldn't save: ${result.message}. Nothing was changed.`,
+          'Não foi possível salvar. Confira os campos e a conexão.',
+        ),
+      )
   }
 
   function save(): void {
@@ -236,7 +257,9 @@ export function WorkflowEditor({
   }
 
   const gapMinutes = draft.loopIntervalMinutes - check.totalMinutes
-  const title = isNew ? t('New workflow', 'Novo fluxo') : `Edit ${initial.name}`
+  const title = isNew
+    ? t('New workflow', 'Novo fluxo')
+    : t(`Edit ${initial.name}`, `Editar ${initial.name}`)
 
   return (
     <section
@@ -404,7 +427,7 @@ export function WorkflowEditor({
             </span>
             <div role="group" aria-labelledby={ids.every} className="flex items-center gap-2">
               <input
-                aria-label="Repeat every (days)"
+                aria-label={t('Repeat every (days)', 'Repetir a cada (dias)')}
                 inputMode="numeric"
                 value={everyDays}
                 onChange={(e) => setEveryDays(e.target.value)}
@@ -413,7 +436,7 @@ export function WorkflowEditor({
               />
               <span className="text-muted-foreground text-sm">{t('days', 'dias')}</span>
               <input
-                aria-label="Repeat every (hours)"
+                aria-label={t('Repeat every (hours)', 'Repetir a cada (horas)')}
                 inputMode="numeric"
                 value={everyHours}
                 onChange={(e) => setEveryHours(e.target.value)}
@@ -595,7 +618,7 @@ function TagPicker({
   if (creating) {
     return (
       <input
-        aria-label="New tag name"
+        aria-label={t('New tag name', 'Nome da etiqueta')}
         autoFocus
         value={text}
         placeholder="New tag"

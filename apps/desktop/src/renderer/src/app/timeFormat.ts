@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 
 export type TimeFormat = '12' | '24'
 interface Display {
+  theme: 'light' | 'dark' | 'system'
   format: TimeFormat
   zone: string
   language: 'en' | 'pt'
@@ -12,6 +13,7 @@ interface Display {
 export const useTimeFormat = create<Display>()(
   persist(
     (set) => ({
+      theme: 'system',
       format: '24',
       zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       language: 'en',

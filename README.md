@@ -4,9 +4,10 @@ A workflow-loop desktop app for a clothing brand: workflows repeat on a
 schedule, each workflow is made of steps with deadlines, and finishing a step
 early earns banked minutes.
 
-**Development status** — Live workflows and workflow setup work with sample
-data. The Worker supports scheduling, notifications, settings and step completion.
-Cloud workflow editing is pending. See [HANDOFF.md](HANDOFF.md) for current limitations
+**Development status** — Live workflows, editing, history and recovery work with
+samples and the updated Worker. Packaged builds prompt for an HTTPS Worker URL
+and API key. Cached cloud data is read-only while offline.
+See [HANDOFF.md](HANDOFF.md) for validation and limitations
 and [AGENTS.md](AGENTS.md) for development commands.
 
 ## Architecture in one paragraph

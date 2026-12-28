@@ -1,3 +1,4 @@
+import { setCount } from './tray'
 import type {
   CompleteStepResult,
   Connection,
@@ -9,7 +10,7 @@ import type {
   WriteFailure,
   WriteResult,
 } from '@weft/shared'
-import { ipcMain, type BrowserWindow } from 'electron'
+import { app, ipcMain, type BrowserWindow } from 'electron'
 import { STATE_CHANNELS } from './channels'
 
 import { connectCloud } from './cloud'
@@ -24,6 +25,7 @@ export interface StateBridge {
 export function registerStateBridge(
   getWindow: () => BrowserWindow | null,
   stateSource: StateSourceKind,
+  showLive: (runId?: string) => void,
 ): StateBridge {
   let lastState: LiveState | null = null
   let connection: Connection = { status: 'connecting' }
@@ -39,6 +41,17 @@ export function registerStateBridge(
       return handler(event, ...args)
     })
   }
+  handle(STATE_CHANNELS.count, (_event, count: number) => {
+    if (stateSource === 'sample') setCount(count)
+  })
+  handle(STATE_CHANNELS.login, (_event, value?: boolean) => {
+    if (!app.isPackaged || !['darwin', 'win32'].includes(process.platform)) return null
+    if (typeof value === 'boolean') app.setLoginItemSettings({ openAtLogin: value })
+    return app.getLoginItemSettings().openAtLogin
+  })
+  handle(STATE_CHANNELS.history, (_event, id: string, status: string, offset: number) =>
+    cloud?.history(id, status, offset),
+  )
   handle(STATE_CHANNELS.config, () => ({ stateSource }))
   handle(STATE_CHANNELS.getState, () => lastState)
   handle(STATE_CHANNELS.getConnection, () => connection)
@@ -56,20 +69,34 @@ export function registerStateBridge(
       return notConnected
     }
   })
-  // KAN-53: replace with POST /workflows or PUT /workflows/:id.
   handle(
     STATE_CHANNELS.saveWorkflow,
-    async (_event, _draft: WorkflowDraft): Promise<SaveWorkflowResult> => notConnected,
+    async (_event, draft: WorkflowDraft): Promise<SaveWorkflowResult> => {
+      try {
+        return (await cloud?.save(draft)) ?? notConnected
+      } catch {
+        return notConnected
+      }
+    },
   )
-  // KAN-53: replace with DELETE /workflows/:id and POST /workflows/:id/restore.
-  handle(
-    STATE_CHANNELS.deleteWorkflow,
-    async (_event, _workflowId: string): Promise<WriteResult> => notConnected,
-  )
-  handle(
-    STATE_CHANNELS.restoreWorkflow,
-    async (_event, _workflowId: string): Promise<WriteResult> => notConnected,
-  )
+  for (const channel of [STATE_CHANNELS.deleteWorkflow, STATE_CHANNELS.restoreWorkflow]) {
+    handle(channel, async (_event, id: string): Promise<WriteResult> => {
+      try {
+        return (
+          (await cloud?.archive(id, channel === STATE_CHANNELS.restoreWorkflow)) ?? notConnected
+        )
+      } catch {
+        return notConnected
+      }
+    })
+  }
+  handle(STATE_CHANNELS.setup, async (_event, url: string, key: string) => {
+    try {
+      return (await cloud?.setup(url, key)) ?? 'invalid'
+    } catch {
+      return 'invalid'
+    }
+  })
 
   const bridge: StateBridge = {
     publishState(state) {
@@ -82,7 +109,7 @@ export function registerStateBridge(
     },
   }
 
-  const cloud = stateSource === 'cloud' ? connectCloud(bridge) : null
+  const cloud = stateSource === 'cloud' ? connectCloud(bridge, showLive) : null
   handle(STATE_CHANNELS.settings, async (_event, value: MailSettings, test: boolean) => {
     try {
       return (await cloud?.settings(value, test)) ?? false

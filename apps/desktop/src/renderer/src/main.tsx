@@ -1,3 +1,4 @@
+import { useTimeFormat } from './app/timeFormat'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
@@ -12,7 +13,17 @@ if (!container) {
   throw new Error('The #root element is missing from index.html')
 }
 
-followSystemTheme()
+let stopTheme: (() => void) | undefined
+function applyTheme() {
+  stopTheme?.()
+  const { theme } = useTimeFormat.getState()
+  if (theme === 'system') stopTheme = followSystemTheme()
+  else document.documentElement.classList.toggle('dark', theme === 'dark')
+}
+applyTheme()
+useTimeFormat.subscribe((next, prev) => {
+  if (next.theme !== prev.theme) applyTheme()
+})
 
 // Sample data or the cloud, as the app was started (WEFT_STATE_SOURCE).
 async function start() {

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Connect } from './Connect'
+import { useEffect, useState } from 'react'
 import { useText, useTimeFormat, clockTime, displayDate } from '../app/timeFormat'
 import { useLiveStore } from '../state/liveStore'
 import { Button } from '../components/ui/button'
@@ -12,10 +13,17 @@ const zones = Array.from(
 )
 export function Settings() {
   const t = useText()
-  const { zone, format, order, language } = useTimeFormat()
+  const { zone, format, order, language, theme } = useTimeFormat()
   const { source, state, connection } = useLiveStore()
   const [email, setEmail] = useState<string>()
   const [percent, setPercent] = useState<string>()
+  const [login, setLogin] = useState<boolean | null>(null)
+  useEffect(() => {
+    void window.weft
+      ?.login?.()
+      .then(setLogin)
+      .catch(() => setLogin(null))
+  }, [])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const recipientEmail = email ?? state?.settings.recipientEmail ?? ''
@@ -55,6 +63,17 @@ export function Settings() {
     <section className="mx-auto max-w-2xl space-y-5">
       <h1 className="text-xl font-semibold">{t('General settings', 'Configurações gerais')}</h1>
       <div className="bg-card grid gap-4 rounded-lg border p-5 text-sm sm:grid-cols-2 [&_select]:mt-1 [&_select]:block [&_select]:w-full [&_select]:rounded-md [&_select]:border [&_select]:bg-background [&_select]:p-2">
+        <label>
+          {t('Appearance', 'Aparência')}
+          <select
+            value={theme}
+            onChange={(e) => useTimeFormat.setState({ theme: e.target.value as typeof theme })}
+          >
+            <option value="system">{t('System', 'Sistema')}</option>
+            <option value="light">{t('Light', 'Claro')}</option>
+            <option value="dark">{t('Dark', 'Escuro')}</option>
+          </select>
+        </label>
         <label>
           {t('Language', 'Idioma')}
           <select
@@ -102,6 +121,25 @@ export function Settings() {
           {displayDate(now)} · {clockTime(now, format)}
         </p>
       </div>
+      {login !== null && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={login}
+            onChange={(e) =>
+              void window.weft
+                ?.login?.(e.target.checked)
+                .then(setLogin)
+                .catch(() =>
+                  setMessage(
+                    t('Could not update login settings.', 'Erro ao atualizar o início automático.'),
+                  ),
+                )
+            }
+          />
+          {t('Launch at login', 'Iniciar ao entrar')}
+        </label>
+      )}
       <form
         className="bg-card grid gap-4 rounded-lg border p-5 text-sm [&_input]:mt-1 [&_input]:block [&_input]:w-full [&_input]:rounded-md [&_input]:border [&_input]:p-2"
         onSubmit={(e) => {
@@ -156,6 +194,15 @@ export function Settings() {
                   : '')}
         </p>
       </form>
+      {source?.kind === 'cloud' && (
+        <details>
+          <summary className="cursor-pointer text-sm">
+            {t('Worker connection', 'Conexão com o Worker')} ·{' '}
+            {online ? t('Connected', 'Conectado') : 'Offline'}
+          </summary>
+          <Connect />
+        </details>
+      )}
     </section>
   )
 }

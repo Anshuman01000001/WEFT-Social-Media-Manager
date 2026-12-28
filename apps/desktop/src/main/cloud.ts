@@ -1,27 +1,39 @@
-import type { CompleteStepResult, MailSettings, Snapshot } from '@weft/shared'
+import { notificationsPaused, setCount } from './tray'
+import { loadCredentials, remember } from './credentials'
+import { credentials, readCache, writeCache } from './storage'
+import type {
+  SaveWorkflowResult,
+  UsagePage,
+  WorkflowDraft,
+  WriteResult,
+  CompleteStepResult,
+  MailSettings,
+  Snapshot,
+} from '@weft/shared'
 import { Notification, app, powerMonitor } from 'electron'
 import type { StateBridge } from './stateBridge'
 
-export function connectCloud(bridge: StateBridge) {
-  const base = process.env['WEFT_API_URL']
-  const key = process.env['WEFT_API_KEY']
-  const url = base ? URL.parse(base) : null
-  const local =
-    !app.isPackaged &&
-    url?.protocol === 'http:' &&
-    ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-  const configured = url && key && (url.protocol === 'https:' || local)
-  let lastSyncAt: number | null = null
-  async function request<T>(path: string, body?: unknown): Promise<T> {
-    if (!configured || !url) throw new Error('Worker unavailable')
-    const response = await fetch(new URL(path, url.origin), {
-      method: body ? 'POST' : 'GET',
+export function connectCloud(bridge: StateBridge, showLive: (runId?: string) => void) {
+  const dir = app.getPath('userData')
+  let pair = loadCredentials()
+  const cached = pair ? readCache(dir, pair) : null
+  let lastSyncAt = cached?.lastSyncAt ?? null
+  if (cached) bridge.publishState(cached.state)
+  async function request<T>(
+    path: string,
+    body?: unknown,
+    method = body ? 'POST' : 'GET',
+    account = pair,
+  ): Promise<T> {
+    if (!account) throw new Error('Worker unavailable')
+    const response = await fetch(new URL(path, account.origin), {
+      method,
       redirect: 'error',
       signal: AbortSignal.timeout(20000),
-      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      headers: { Authorization: 'Bearer ' + account.key, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : null,
     })
-    if (!response.ok && response.status !== 409) throw new Error('Request failed')
+    if (!response.ok && ![409, 400].includes(response.status)) throw new Error('Request failed')
     return (await response.json()) as T
   }
   // A dropped acknowledgement should retry the write without another OS toast.
@@ -31,7 +43,8 @@ export function connectCloud(bridge: StateBridge) {
     if (ids.length) await request('/notifications/ack', { ids })
   }
   function showOS(snapshot: Snapshot) {
-    if (!Notification.isSupported()) return
+    setCount(snapshot.runs.length)
+    if (notificationsPaused() || !Notification.isSupported()) return
     const pending = new Set(
       snapshot.notifications.filter((n) => n.channel === 'os' && n.pending).map((n) => n.id),
     )
@@ -45,6 +58,7 @@ export function connectCloud(bridge: StateBridge) {
         title: item.workflow,
         body: item.step ? item.step + ' is overdue.' : 'Workflow started.',
       })
+      note.on('click', () => showLive(item.runId))
       note.once('failed', () => awaitingShow.delete(item.id))
       note.once('show', () => {
         awaitingShow.delete(item.id)
@@ -57,6 +71,8 @@ export function connectCloud(bridge: StateBridge) {
   let polling = false
   let again = false
   async function poll() {
+    if (!pair) return
+    const account = pair
     if (polling) {
       again = true
       return
@@ -64,19 +80,20 @@ export function connectCloud(bridge: StateBridge) {
     polling = true
     try {
       const snapshot = await request<Snapshot>('/state')
+      if (account !== pair) return
       if (!Array.isArray(snapshot.notifications) || !Array.isArray(snapshot.runs))
         throw new Error('Invalid snapshot')
       lastSyncAt = Date.now()
+      writeCache(dir, account, { state: snapshot, lastSyncAt })
       bridge.publishState(snapshot)
       bridge.publishConnection({ status: 'live', lastSyncAt })
       showOS(snapshot)
     } catch {
+      if (account !== pair) return
       bridge.publishConnection({
         status: 'offline',
         lastSyncAt,
-        message: configured
-          ? 'Unable to sync. Retrying automatically.'
-          : 'Set WEFT_API_URL and WEFT_API_KEY in the desktop environment.',
+        message: 'Unable to sync. Retrying automatically.',
       })
     } finally {
       polling = false
@@ -86,14 +103,57 @@ export function connectCloud(bridge: StateBridge) {
       }
     }
   }
-  void poll()
-  if (configured) {
-    const timer = setInterval(() => void poll(), 15000)
-    app.on('browser-window-focus', poll)
-    powerMonitor.on('resume', poll)
-    app.once('will-quit', () => clearInterval(timer))
+  if (pair) void poll()
+  else
+    bridge.publishConnection({
+      status: 'offline',
+      lastSyncAt: null,
+      message: 'Connect to the Worker to continue.',
+      needsSetup: true,
+    })
+
+  const timer = setInterval(() => void poll(), 15000)
+  app.on('browser-window-focus', poll)
+  powerMonitor.on('resume', poll)
+  app.once('will-quit', () => clearInterval(timer))
+  async function write<T>(path: string, method: string, body?: unknown) {
+    const result = await request<T>(path, body, method)
+    await poll()
+    return result
   }
   return {
+    history: (id: string, status: string, offset: number) =>
+      request<UsagePage>(
+        '/history/' +
+          encodeURIComponent(id) +
+          '?' +
+          new URLSearchParams({ status, offset: String(offset) }),
+      ),
+    async setup(base: string, key: string) {
+      const candidate = credentials(base, key, app.isPackaged)
+      if (!candidate) return 'invalid'
+      const state = await request<Snapshot>('/state', undefined, 'GET', candidate)
+      if (!Array.isArray(state?.workflows) || !Array.isArray(state?.notifications)) return 'invalid'
+      if (!remember(candidate)) return 'locked'
+      pair = candidate
+      lastSyncAt = Date.now()
+      writeCache(dir, candidate, { lastSyncAt, state })
+      bridge.publishState(state)
+      bridge.publishConnection({ status: 'live', lastSyncAt })
+      showOS(state)
+      return 'connected'
+    },
+    save: (draft: WorkflowDraft) =>
+      write<SaveWorkflowResult>(
+        draft.id ? '/workflows/' + encodeURIComponent(draft.id) : '/workflows',
+        draft.id ? 'PUT' : 'POST',
+        draft,
+      ),
+    archive: (id: string, restore: boolean) =>
+      write<WriteResult>(
+        '/workflows/' + encodeURIComponent(id) + (restore ? '/restore' : ''),
+        restore ? 'POST' : 'DELETE',
+      ),
     ack,
     async complete(id: string) {
       const result = await request<CompleteStepResult>(

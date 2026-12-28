@@ -39,7 +39,9 @@ export function connectSource(source: StateSource): () => void {
 async function write<T>(
   run: (source: StateSource) => Promise<T | WriteFailure>,
 ): Promise<T | WriteFailure> {
-  const { source } = useLiveStore.getState()
+  const { source, connection } = useLiveStore.getState()
+  if (connection.status === 'offline')
+    return { ok: false, reason: 'offline', message: 'Reconnect before saving.' }
   if (!source) return { ok: false, reason: 'error', message: 'No data source is connected' }
   try {
     return await run(source)

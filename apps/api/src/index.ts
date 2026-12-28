@@ -31,7 +31,9 @@ export default {
 
     if (
       ['/state', '/notifications/ack', '/settings', '/test-email'].includes(url.pathname) ||
-      url.pathname.startsWith('/step-runs/')
+      url.pathname.startsWith('/step-runs/') ||
+      url.pathname.startsWith('/workflows') ||
+      url.pathname.startsWith('/history/')
     )
       return api(request, env, clockFor(env).now())
     return new Response('Not found', { status: 404 })
