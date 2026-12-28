@@ -40,20 +40,34 @@ export function errorMessage(err: unknown): string {
   return message.length > 200 ? message.slice(0, 200) : message
 }
 
+/**
+ * How the mailer reaches Gmail.
+ *
+ * Port 587 with STARTTLS, not port 465 with implicit TLS. The Workers
+ * runtime refuses an implicit TLS connection to a resolved address - it
+ * fails with "proxy request failed, cannot connect to the specified
+ * address" before the handshake - while an explicit STARTTLS upgrade goes
+ * through. Gmail offers both.
+ */
+export function transportOptions(env: Env) {
+  return {
+    host: 'smtp.gmail.com',
+    port: 587,
+    secure: false,
+    requireTLS: true,
+    auth: { user: env.SMTP_USER, pass: appPassword(env.SMTP_APP_PASSWORD) },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+  }
+}
+
 export function smtp(env: Env) {
   return async (letter: Letter) => {
     if (env.DEMO_TIME_SCALE || !env.SMTP_USER || !env.SMTP_APP_PASSWORD || !letter.recipient)
       throw new Error('Mail unavailable')
     const { createTransport } = await import('nodemailer')
-    const transport = createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      auth: { user: env.SMTP_USER, pass: appPassword(env.SMTP_APP_PASSWORD) },
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 15000,
-    })
+    const transport = createTransport(transportOptions(env))
     const title =
       letter.type === 'test'
         ? 'Test email'
