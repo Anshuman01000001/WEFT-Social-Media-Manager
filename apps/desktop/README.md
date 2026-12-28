@@ -3,9 +3,10 @@
 The WEFT client. TypeScript, React and Vite in the renderer, Electron as the
 shell.
 
-The `package` script writes an EXE on Windows and an AppImage on Linux under
-`release/`. Automatic publishing is disabled in the packager - the release
-workflow publishes to GitHub Releases instead.
+After building, `package` writes installers under `release/` on each native OS.
+Linux builds AppImage and DEB, Windows builds NSIS, and macOS builds Intel and
+Apple Silicon DMGs and ZIPs. The GitHub workflow uploads installers as Actions
+artifacts only. See [HANDOFF.md](../../HANDOFF.md) for testing and signing.
 
 ```bash
 pnpm dev        # the app, with HMR

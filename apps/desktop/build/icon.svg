@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!--
+    The WEFT mark: a plain weave.
+
+    "Weft" is the horizontal thread in a weave. The mark is that idea -
+    four threads, over and under, drawn so it still reads at 16 pixels in a
+    taskbar.
+
+    The order of the shapes is the weave: the right-hand thread goes down
+    first and the horizontals lie over it; the left-hand thread goes down
+    last and lies over them.
+  -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#4338ca"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" rx="200" fill="url(#bg)"/>
+
+  <!-- Under: this thread passes behind both horizontals. -->
+  <rect x="564" y="180" width="100" height="664" rx="50" fill="#ffffff"/>
+
+  <!-- The horizontal threads, over the one above. -->
+  <g fill="#ffffff">
+    <rect x="180" y="360" width="664" height="100" rx="50"/>
+    <rect x="180" y="564" width="664" height="100" rx="50"/>
+  </g>
+
+  <!-- Over: this thread passes in front of both horizontals. -->
+  <rect x="360" y="180" width="100" height="664" rx="50" fill="#ffffff"/>
+</svg>

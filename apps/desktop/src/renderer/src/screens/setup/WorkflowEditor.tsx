@@ -1,3 +1,4 @@
+import { useText } from '../../app/timeFormat'
 /**
  * The workflow editor (KAN-31 add, KAN-35 edit, KAN-63 tag). The same box
  * for both: "Add new workflow" opens it at the top of the screen, a row's pen
@@ -88,6 +89,8 @@ export function WorkflowEditor({
   /** Edit only: delete (archive) the workflow, after the confirm here. */
   onDelete?: () => void
 }): JSX.Element {
+  const t = useText()
+
   const isNew = initial.id === null
   const nextKey = useRef(0)
   const makeKey = (): string => `k${++nextKey.current}`
@@ -154,7 +157,22 @@ export function WorkflowEditor({
     savedNextStartAt: isNew ? undefined : initial.nextStartAt,
   })
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
-  const visible = showProblems ? check.problems : []
+  const visible = showProblems
+    ? check.problems.map((p) => {
+        const translated = {
+          name: 'Informe um nome de até 60 caracteres.',
+          tag: 'Informe uma etiqueta de até 30 caracteres.',
+          steps: 'Adicione pelo menos uma etapa.',
+          interval: `O intervalo deve ser maior que ${check.totalMinutes} minutos.`,
+          start: 'Selecione uma data e hora válidas para o início.',
+          step:
+            p.field === 'step'
+              ? `Etapa ${p.index + 1}: informe um nome de até 60 caracteres e pelo menos um minuto.`
+              : '',
+        }
+        return { ...p, message: t(p.message, translated[p.field]) }
+      })
+    : []
   const messagesFor = (field: string): string[] =>
     visible.filter((p) => p.field === field).map((p) => p.message)
   const stepProblems = new Map<number, string[]>()
@@ -197,7 +215,13 @@ export function WorkflowEditor({
     setSaveError(null)
     const result = await onSave(draft)
     setSaving(false)
-    if (!result.ok) setSaveError(`Couldn't save: ${result.message}. Nothing was changed.`)
+    if (!result.ok)
+      setSaveError(
+        t(
+          `Couldn't save: ${result.message}. Nothing was changed.`,
+          'Não foi possível salvar. Confira os campos e a conexão.',
+        ),
+      )
   }
 
   function save(): void {
@@ -233,7 +257,9 @@ export function WorkflowEditor({
   }
 
   const gapMinutes = draft.loopIntervalMinutes - check.totalMinutes
-  const title = isNew ? 'New workflow' : `Edit ${initial.name}`
+  const title = isNew
+    ? t('New workflow', 'Novo fluxo')
+    : t(`Edit ${initial.name}`, `Editar ${initial.name}`)
 
   return (
     <section
@@ -245,7 +271,10 @@ export function WorkflowEditor({
 
       {hasOpenRun && (
         <p className="rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:bg-sky-950 dark:text-sky-200">
-          A run is open now. Changes apply from the next run.
+          {t(
+            'A run is open now. Changes apply from the next run.',
+            'Há uma execução em andamento. As alterações valem a partir da próxima.',
+          )}
         </p>
       )}
 
@@ -253,21 +282,21 @@ export function WorkflowEditor({
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex min-w-64 flex-1 flex-col gap-1">
           <label htmlFor={ids.name} className="text-sm font-medium">
-            Name
+            {t('Name', 'Nome')}
           </label>
           <input
             id={ids.name}
             value={name}
             onChange={(e) => setName(e.target.value)}
             aria-invalid={messagesFor('name').length > 0 || undefined}
-            placeholder="e.g. Post a reel"
+            placeholder={t('e.g. Post a reel', 'Ex. Publicar vídeo')}
             className={fieldClass}
             autoFocus={isNew}
           />
           <Problem messages={messagesFor('name')} />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium">Tag</span>
+          <span className="text-sm font-medium">{t('Tag', 'Etiqueta')}</span>
           <TagPicker value={tag} tags={tags} onChange={setTag} />
           <Problem messages={messagesFor('tag')} />
         </div>
@@ -276,7 +305,7 @@ export function WorkflowEditor({
       {/* Colour and icon */}
       <div className="flex flex-col gap-1">
         <span id={`${ids.name}-colour`} className="text-sm font-medium">
-          Colour
+          {t('Colour', 'Cor')}
         </span>
         <div
           role="radiogroup"
@@ -302,7 +331,7 @@ export function WorkflowEditor({
       </div>
       <div className="flex flex-col gap-1">
         <span id={`${ids.name}-icon`} className="text-sm font-medium">
-          Icon
+          {t('Icon', 'Ícone')}
         </span>
         <div
           role="radiogroup"
@@ -331,7 +360,7 @@ export function WorkflowEditor({
 
       {/* Steps */}
       <div className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium">Steps</h3>
+        <h3 className="text-sm font-medium">{t('Steps', 'Etapas')}</h3>
         <StepsEditor
           steps={steps}
           openKeys={openKeys}
@@ -353,7 +382,7 @@ export function WorkflowEditor({
             disabled={steps.length === 0}
             onClick={() => setStepsDone(true)}
           >
-            Done with steps
+            {t('Done with steps', 'Finalizar etapas')}
           </Button>
         )}
       </div>
@@ -362,19 +391,19 @@ export function WorkflowEditor({
       {stepsDone && (
         <div className="flex flex-col gap-3 border-t pt-3">
           <p className="text-sm">
-            <span className="text-muted-foreground">Time to finish: </span>
+            <span className="text-muted-foreground">{t('Time to finish:', 'Tempo total:')} </span>
             <span className="font-medium">{describeMinutes(check.totalMinutes)}</span>
           </p>
 
           <div className="flex flex-col gap-1">
             <label htmlFor={ids.start} className="text-sm font-medium">
-              {isNew ? 'First run' : 'Next run'}
+              {isNew ? t('First run', 'Primeira execução') : t('Next run', 'Próxima execução')}
             </label>
             <div className="flex gap-2">
               <input
                 id={ids.start}
                 type="date"
-                aria-label="Run date"
+                aria-label={t('Run date', 'Data de início')}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 aria-invalid={messagesFor('start').length > 0 || undefined}
@@ -382,7 +411,7 @@ export function WorkflowEditor({
               />
               <input
                 type="time"
-                aria-label="Run time"
+                aria-label={t('Run time', 'Hora de início')}
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
                 aria-invalid={messagesFor('start').length > 0 || undefined}
@@ -394,27 +423,27 @@ export function WorkflowEditor({
 
           <div className="flex flex-col gap-1">
             <span id={ids.every} className="text-sm font-medium">
-              Time to repeat workflow
+              {t('Time to repeat workflow', 'Intervalo de repetição')}
             </span>
             <div role="group" aria-labelledby={ids.every} className="flex items-center gap-2">
               <input
-                aria-label="Repeat every (days)"
+                aria-label={t('Repeat every (days)', 'Repetir a cada (dias)')}
                 inputMode="numeric"
                 value={everyDays}
                 onChange={(e) => setEveryDays(e.target.value)}
                 aria-invalid={messagesFor('interval').length > 0 || undefined}
                 className={cn(fieldClass, 'w-16 text-right tabular-nums')}
               />
-              <span className="text-muted-foreground text-sm">days</span>
+              <span className="text-muted-foreground text-sm">{t('days', 'dias')}</span>
               <input
-                aria-label="Repeat every (hours)"
+                aria-label={t('Repeat every (hours)', 'Repetir a cada (horas)')}
                 inputMode="numeric"
                 value={everyHours}
                 onChange={(e) => setEveryHours(e.target.value)}
                 aria-invalid={messagesFor('interval').length > 0 || undefined}
                 className={cn(fieldClass, 'w-16 text-right tabular-nums')}
               />
-              <span className="text-muted-foreground text-sm">hours</span>
+              <span className="text-muted-foreground text-sm">{t('hours', 'horas')}</span>
             </div>
             <Problem messages={messagesFor('interval')} />
           </div>
@@ -427,10 +456,10 @@ export function WorkflowEditor({
         {onDelete && <DeleteButton name={initial.name} onConfirm={onDelete} />}
         <div className="ml-auto flex gap-2">
           <Button type="button" variant="ghost" onClick={cancel} disabled={saving}>
-            Cancel
+            {t('Cancel', 'Cancelar')}
           </Button>
           <Button type="button" onClick={save} disabled={saving}>
-            {isNew ? 'Add workflow' : 'Save changes'}
+            {isNew ? t('Add workflow', 'Adicionar fluxo') : t('Save changes', 'Salvar alterações')}
           </Button>
         </div>
       </div>
@@ -443,16 +472,24 @@ export function WorkflowEditor({
       <AlertDialog open={confirmBurst} onOpenChange={setConfirmBurst}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogTitle>{t('Are you sure?', 'Tem certeza?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Action not recommended due to short bursts of workflow: only{' '}
-              {describeMinutes(Math.max(gapMinutes, 0))} between the end of one run and the start of
-              the next.
+              {t(
+                'Action not recommended due to short bursts of workflow: only',
+                'Intervalo curto. Há apenas',
+              )}{' '}
+              {describeMinutes(Math.max(gapMinutes, 0))}{' '}
+              {t(
+                'between the end of one run and the start of the next.',
+                'entre o fim de uma execução e o início da próxima.',
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Go back</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void submit()}>Save anyway</AlertDialogAction>
+            <AlertDialogCancel>{t('Go back', 'Voltar')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void submit()}>
+              {t('Save anyway', 'Salvar mesmo assim')}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -460,14 +497,15 @@ export function WorkflowEditor({
       <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+            <AlertDialogTitle>{t('Discard changes?', 'Descartar alterações?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {isNew ? 'This workflow' : `Your changes to ${initial.name}`} won't be saved.
+              {isNew ? 'This workflow' : `Your changes to ${initial.name}`}{' '}
+              {t("won't be saved.", 'não será salvo.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={onCancel}>Discard</AlertDialogAction>
+            <AlertDialogCancel>{t('Keep editing', 'Continuar editando')}</AlertDialogCancel>
+            <AlertDialogAction onClick={onCancel}>{t('Discard', 'Descartar')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -483,12 +521,14 @@ function PauseSwitch({
   active: boolean
   onChange: (active: boolean) => void
 }): JSX.Element {
+  const t = useText()
+
   return (
     <button
       type="button"
       role="switch"
       aria-checked={active}
-      aria-label="Active"
+      aria-label={t('Active', 'Ativo')}
       onClick={() => onChange(!active)}
       className="focus-visible:ring-ring/50 flex items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-[3px]"
     >
@@ -506,12 +546,14 @@ function PauseSwitch({
           )}
         />
       </span>
-      {active ? 'Active' : 'Paused: starts no new runs'}
+      {active ? t('Active', 'Ativo') : t('Paused: starts no new runs', 'Pausado')}
     </button>
   )
 }
 
 function DeleteButton({ name, onConfirm }: { name: string; onConfirm: () => void }): JSX.Element {
+  const t = useText()
+
   const [open, setOpen] = useState(false)
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
@@ -522,23 +564,28 @@ function DeleteButton({ name, onConfirm }: { name: string; onConfirm: () => void
         onClick={() => setOpen(true)}
         className="text-red-700 hover:text-red-800 dark:text-red-400"
       >
-        <Trash aria-hidden /> Delete workflow
+        <Trash aria-hidden /> {t('Delete workflow', 'Excluir fluxo')}
       </Button>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete “{name}”?</AlertDialogTitle>
+          <AlertDialogTitle>
+            {t('Delete “', 'Excluir “')}
+            {name}”?
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            It stops starting runs and leaves this list. A run open now still finishes, and its
-            history is kept. You can undo right after.
+            {t(
+              'It stops starting runs and leaves this list. A run open now still finishes, and its history is kept. You can undo right after.',
+              'O fluxo sai da lista e não inicia novas execuções. A execução atual continua e o histórico é preservado. Você pode desfazer em seguida.',
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep it</AlertDialogCancel>
+          <AlertDialogCancel>{t('Keep it', 'Manter')}</AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
             className="bg-destructive hover:bg-destructive/90 text-white"
           >
-            Delete
+            {t('Delete', 'Excluir')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -561,6 +608,8 @@ function TagPicker({
   tags: string[]
   onChange: (tag: string | null) => void
 }): JSX.Element {
+  const t = useText()
+
   const [open, setOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [text, setText] = useState('')
@@ -569,7 +618,7 @@ function TagPicker({
   if (creating) {
     return (
       <input
-        aria-label="New tag name"
+        aria-label={t('New tag name', 'Nome da etiqueta')}
         autoFocus
         value={text}
         placeholder="New tag"
@@ -597,7 +646,7 @@ function TagPicker({
         <Button
           type="button"
           variant="outline"
-          aria-label={`Tag: ${value ?? 'No tag'}`}
+          aria-label={`Tag: ${value ?? t('No tag', 'Sem etiqueta')}`}
           onContextMenu={(e) => {
             e.preventDefault()
             setOpen(true)
@@ -607,7 +656,7 @@ function TagPicker({
           <span className="flex min-w-0 items-center gap-2">
             <Tag aria-hidden className="text-muted-foreground" />
             <span className={cn('truncate', value === null && 'text-muted-foreground')}>
-              {value ?? 'No tag'}
+              {value ?? t('No tag', 'Sem etiqueta')}
             </span>
           </span>
           <ChevronDown aria-hidden className="text-muted-foreground" />
@@ -629,7 +678,7 @@ function TagPicker({
               {t}
             </DropdownMenuRadioItem>
           ))}
-          <DropdownMenuRadioItem value="">No tag</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="">{t('No tag', 'Sem etiqueta')}</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem
@@ -638,7 +687,7 @@ function TagPicker({
             setCreating(true)
           }}
         >
-          New tag…
+          {t('New tag…', 'Nova etiqueta…')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

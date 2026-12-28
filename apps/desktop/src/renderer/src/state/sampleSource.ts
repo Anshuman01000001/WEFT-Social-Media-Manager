@@ -56,8 +56,15 @@ export function createSampleSource(
     if (latencyMs > 0) await new Promise((done) => setTimeout(done, latencyMs))
   }
 
+  const snapshot = () => ({
+    ...visible(world, clock.now()),
+    changes: [...log],
+    archived: world.workflows
+      .filter((w) => w.deletedAt !== null)
+      .map(({ id, name }) => ({ id, name })),
+  })
   const publish = (): void => {
-    const state = visible(world, clock.now())
+    const state = snapshot()
     for (const listener of listeners) listener.onState(state)
   }
 
@@ -78,10 +85,14 @@ export function createSampleSource(
 
   return {
     kind: 'sample',
+    updateSettings(value) {
+      world = { ...world, settings: { ...world.settings, ...value } }
+      publish()
+    },
     changes: () => [...log],
     subscribe(listener) {
       listeners.add(listener)
-      listener.onState(visible(world, clock.now()))
+      listener.onState(snapshot())
       listener.onConnection({ status: 'live', lastSyncAt: clock.now() })
       return () => {
         listeners.delete(listener)
@@ -144,6 +155,11 @@ export function createSampleSource(
         ? { workflow: existing, steps: world.steps.filter((s) => s.workflowId === workflowId) }
         : null
       const keptIds = new Set(before?.steps.map((s) => s.id))
+      const removed = new Set(
+        log
+          .filter((c) => c.workflowId === workflowId && c.kind === 'step_removed')
+          .map((c) => c.stepId),
+      )
       const workflow: Workflow = {
         id: workflowId,
         name: draft.name.trim(),
@@ -158,14 +174,17 @@ export function createSampleSource(
         updatedAt: now,
       }
       const steps: Step[] = draft.steps.map((s, i) => ({
-        id: s.id !== null && keptIds.has(s.id) ? s.id : newId('step'),
+        id: s.id !== null && (keptIds.has(s.id) || removed.has(s.id)) ? s.id : newId('step'),
         workflowId,
         position: i + 1,
         title: s.title.trim(),
         estimateMinutes: s.estimateMinutes,
       }))
 
-      record(workflowId, now, describeChanges(before, { workflow, steps }))
+      const entries = describeChanges(before, { workflow, steps })
+      for (const entry of entries)
+        if (entry.kind === 'step_added' && removed.has(entry.stepId)) entry.detail.restored = true
+      record(workflowId, now, entries)
       world = {
         ...world,
         generatedAt: now,

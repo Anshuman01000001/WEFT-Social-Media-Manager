@@ -1,3 +1,4 @@
+import { displayDate, useTimeFormat, clockTime, type TimeFormat } from '../../app/timeFormat'
 /**
  * What the Workflow setup screen shows (KAN-30, KAN-32, KAN-33), worked out
  * from a snapshot. Pure: no React, no clock of its own.
@@ -158,27 +159,22 @@ export function tagsIn(workflows: readonly Workflow[]): string[] {
 // --- Words for the rows ------------------------------------------------------------
 
 const DAY_MS = 24 * 60 * MINUTE_MS
-const time = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
-const dayMonth = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
-
-function startOfDay(ms: number): number {
-  const d = new Date(ms)
-  d.setHours(0, 0, 0, 0)
-  return d.getTime()
-}
-
-/** "today 14:00", "tomorrow 09:00", "Mon 14:00" within the week, else "3 Jan". */
-export function formatNextStart(at: number, now: number): string {
-  const days = Math.round((startOfDay(at) - startOfDay(now)) / DAY_MS)
-  if (days <= 0) return `today ${time.format(at)}`
-  if (days === 1) return `tomorrow ${time.format(at)}`
-  if (days < 7) return `${weekday.format(at)} ${time.format(at)}`
-  return dayMonth.format(at)
+export function formatNextStart(at: number, now: number, format: TimeFormat = '24'): string {
+  const { zone, language } = useTimeFormat.getState()
+  const days = (Date.parse(displayDate(at, 'YMD')) - Date.parse(displayDate(now, 'YMD'))) / DAY_MS
+  const pt = language === 'pt'
+  if (days >= 7) return displayDate(at)
+  const day =
+    days <= 0
+      ? pt
+        ? 'hoje'
+        : 'today'
+      : days === 1
+        ? pt
+          ? 'amanhã'
+          : 'tomorrow'
+        : new Intl.DateTimeFormat(language, { timeZone: zone, weekday: 'short' }).format(at)
+  return day + ' ' + clockTime(at, format)
 }
 
 /** "every 1 d", "every 2 h". */

@@ -4,6 +4,13 @@
  * script, never typed out by hand anywhere else.
  */
 export const STATE_CHANNELS = {
+  login: 'weft:login',
+  count: 'weft:count',
+  setup: 'weft:connect',
+  history: 'weft:history',
+  live: 'weft:live',
+  settings: 'weft:settings',
+  ack: 'weft:ack',
   /** invoke() -> { stateSource: 'sample' | 'cloud' } */
   config: 'weft:config',
   /** invoke() -> LiveState | null: the last snapshot the main process has */

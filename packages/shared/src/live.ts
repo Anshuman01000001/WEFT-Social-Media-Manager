@@ -1,3 +1,4 @@
+import type { WorkflowChange } from './types'
 /**
  * The contract between the worker and the desktop app.
  *
@@ -13,6 +14,10 @@ import type { ClockConfig } from './clock'
 import type { Run, Settings, Step, StepRun, Workflow } from './types'
 
 export interface LiveState {
+  latest?: UsageRun[]
+  changes?: WorkflowChange[]
+  archived?: Pick<Workflow, 'id' | 'name'>[]
+  notifications?: InboxItem[]
   /** The clock the worker runs on. Same numbers as `GET /clock`. */
   clock: ClockConfig
   /** When the worker produced this snapshot, on that clock. */
@@ -71,10 +76,36 @@ export type WriteResult = { ok: true } | WriteFailure
 export type Connection =
   | { status: 'connecting' }
   | { status: 'live'; lastSyncAt: number }
-  | { status: 'offline'; lastSyncAt: number | null; message: string }
+  | { status: 'offline'; needsSetup?: boolean; lastSyncAt: number | null; message: string }
 
 /**
  * Where the app's data comes from. `sample` is development only; a packaged
  * app is always `cloud`.
  */
 export type StateSourceKind = 'sample' | 'cloud'
+
+export interface InboxItem {
+  runId?: string
+  id: string
+  channel: 'os' | 'in_app' | 'email'
+  type: string
+  workflow: string
+  step: string | null
+  createdAt: number
+  failed: boolean
+  pending: boolean
+}
+export type MailSettings = Pick<Settings, 'recipientEmail' | 'rewardThresholdRatio'>
+export interface Snapshot extends LiveState {
+  notifications: InboxItem[]
+}
+
+export type UsageRun = Pick<
+  Run,
+  'workflowId' | 'startedAt' | 'endedAt' | 'status' | 'scheduledStartAt'
+> & { duration: number }
+export interface UsagePage {
+  stats: { total: number; passed: number; failed: number; average: number | null }
+  runs: (UsageRun & { sequence: number })[]
+  more: boolean
+}

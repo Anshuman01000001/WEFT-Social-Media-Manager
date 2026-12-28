@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "WEFT desktop app - the Electron client for the WEFT scheduler",
+  "homepage": "https://github.com/Anshuman01000001/WEFT-Social-Media-Manager",
   "main": "./out/main/index.js",
   "desktopName": "weft.desktop",
   "scripts": {

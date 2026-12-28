@@ -50,3 +50,10 @@ describe('the live store', () => {
     expect(await completeStep('sr-1')).toMatchObject({ ok: false, reason: 'error' })
   })
 })
+
+it('rejects writes to an offline cached snapshot without queuing or sending them', async () => {
+  const source = sourceAnswering(new Error('write sent'))
+  connectSource(source)
+  useLiveStore.setState({ connection: { status: 'offline', lastSyncAt: 7, message: 'Offline' } })
+  expect(await completeStep('sr-1')).toMatchObject({ ok: false, reason: 'offline' })
+})

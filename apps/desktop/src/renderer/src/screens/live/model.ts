@@ -251,14 +251,3 @@ export function formatMinutes(minutes: number): string {
 export function formatBanked(minutes: number): string {
   return `+${formatMinutes(minutes)} banked`
 }
-
-const clockTime = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-
-/** A time of day, 24-hour (`14:05`). The 12/24-hour setting arrives with KAN-49. */
-export function formatClockTime(ms: number): string {
-  return clockTime.format(ms)
-}

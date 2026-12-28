@@ -11,16 +11,31 @@ export function createCloudSource(bridge: WeftStateApi): StateSource {
     kind: 'cloud',
     subscribe({ onState, onConnection }) {
       let active = true
-      const stopState = bridge.onState((state) => active && onState(state))
-      const stopConnection = bridge.onConnection((c) => active && onConnection(c))
-
-      // What the main process already has, in case a sync landed before we listened.
-      void bridge.get().then((state) => {
-        if (active && state) onState(state)
+      let receivedState = false
+      let receivedConnection = false
+      const stopState = bridge.onState((state) => {
+        receivedState = true
+        if (active) onState(state)
       })
-      void bridge.getConnection().then((connection) => {
-        if (active) onConnection(connection)
+      const stopConnection = bridge.onConnection((c) => {
+        receivedConnection = true
+        if (active) onConnection(c)
       })
+      // A push can overtake the initial IPC request.
+      void Promise.all([bridge.get(), bridge.getConnection()])
+        .then(([state, connection]) => {
+          if (!active) return
+          if (!receivedState && state) onState(state)
+          if (!receivedConnection) onConnection(connection)
+        })
+        .catch(() => {
+          if (active && !receivedConnection)
+            onConnection({
+              status: 'offline',
+              lastSyncAt: null,
+              message: 'Could not load workflow data. Reopen WEFT to retry.',
+            })
+        })
 
       return () => {
         active = false

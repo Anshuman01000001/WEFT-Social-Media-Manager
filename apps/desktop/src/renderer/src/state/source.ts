@@ -1,3 +1,4 @@
+import type { MailSettings } from '@weft/shared'
 import type {
   CompleteStepResult,
   Connection,
@@ -19,6 +20,7 @@ import type {
  */
 export interface StateSource {
   readonly kind: StateSourceKind
+  updateSettings?(value: MailSettings): void
   /**
    * Start receiving snapshots and connection changes. A source sends what it
    * already has straight away. Returns the function that stops it.

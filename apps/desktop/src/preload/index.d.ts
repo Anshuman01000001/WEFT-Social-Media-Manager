@@ -37,6 +37,13 @@ export interface WeftStateApi {
 }
 
 export interface WeftApi {
+  history?(id: string, status: string, offset: number): Promise<import('@weft/shared').UsagePage>
+  connect?(url: string, key: string): Promise<'connected' | 'invalid' | 'locked'>
+  login?(value?: boolean): Promise<boolean | null>
+  count?(value: number): Promise<void>
+  onLive?(listener: (runId?: string) => void): () => void
+  settings?(value: import('@weft/shared').MailSettings, test: boolean): Promise<boolean>
+  ack?(ids: string[]): Promise<boolean>
   /** The platform the app is running on. */
   platform: string
   state: WeftStateApi

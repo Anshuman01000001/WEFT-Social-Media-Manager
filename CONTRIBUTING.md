@@ -87,7 +87,7 @@ endpoint and the logs after any failure.
 ### Desktop
 
 Follow `apps/desktop/README.md`. Test packaging locally before pushing a
-matching version tag such as `v1.0.0` on a reviewed `main` commit. Both
-installers must build before publication to GitHub Releases. Signing is not
+matching version tag such as `v1.0.0` on a reviewed `main` commit. The workflow uploads
+installers as Actions artifacts. Public release is a separate manual decision. Signing is not
 configured. Protect version tags, and configure signing before public
 distribution.

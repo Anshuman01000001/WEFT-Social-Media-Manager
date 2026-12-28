@@ -1,3 +1,4 @@
+import { useText } from '../../app/timeFormat'
 /**
  * The editor's "Steps" (KAN-31): a thick "+" bar adds a step; at most three
  * steps are open for editing at once (opening another folds the oldest into
@@ -53,6 +54,8 @@ export function StepsEditor({
   onRemove: (key: string) => void
   onUndoRemove: (removed: RemovedStep) => void
 }): JSX.Element {
+  const t = useText()
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -70,7 +73,7 @@ export function StepsEditor({
     <div className="flex flex-col gap-2">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={steps.map((s) => s.key)} strategy={verticalListSortingStrategy}>
-          <ol aria-label="Steps" className="flex flex-col gap-1.5">
+          <ol aria-label={t('Steps', 'Etapas')} className="flex flex-col gap-1.5">
             {steps.map((step, index) => (
               <SortableStep
                 key={step.key}
@@ -93,13 +96,14 @@ export function StepsEditor({
           className="text-muted-foreground flex items-center gap-2 px-2 text-sm"
           role="status"
         >
-          Removed “{r.step.title.trim() || `Step ${r.index + 1}`}”
+          {t('Removed “', 'Removida “')}
+          {r.step.title.trim() || `Step ${r.index + 1}`}”
           <button
             type="button"
             onClick={() => onUndoRemove(r)}
             className="text-foreground inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline"
           >
-            <Undo2 aria-hidden className="size-3.5" /> Undo
+            <Undo2 aria-hidden className="size-3.5" /> {t('Undo', 'Desfazer')}
           </button>
         </p>
       ))}
@@ -109,7 +113,7 @@ export function StepsEditor({
         onClick={onAdd}
         className="border-muted-foreground/40 text-muted-foreground hover:border-foreground/60 hover:text-foreground focus-visible:ring-ring/50 flex h-10 w-full items-center justify-center gap-2 rounded-md border-2 border-dashed text-sm font-medium outline-none focus-visible:ring-[3px]"
       >
-        <Plus aria-hidden className="size-5" strokeWidth={3} /> Add step
+        <Plus aria-hidden className="size-5" strokeWidth={3} /> {t('Add step', 'Adicionar etapa')}
       </button>
     </div>
   )
@@ -132,6 +136,8 @@ function SortableStep({
   onUpdate: (patch: Partial<EditorStep>) => void
   onRemove: () => void
 }): JSX.Element {
+  const t = useText()
+
   const {
     attributes,
     listeners,
@@ -162,7 +168,7 @@ function SortableStep({
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
-          aria-label={`Drag ${name} to reorder`}
+          aria-label={t(`Drag ${name} to reorder`, `Arraste ${name} para reordenar`)}
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 cursor-grab touch-none rounded-sm outline-none focus-visible:ring-[3px] active:cursor-grabbing"
         >
           <GripVertical aria-hidden className="size-4" />
@@ -174,15 +180,15 @@ function SortableStep({
         {open ? (
           <>
             <input
-              aria-label={`Step ${n} name`}
+              aria-label={t(`Step ${n} name`, `Nome da etapa ${n}`)}
               aria-invalid={invalid || undefined}
               value={step.title}
               onChange={(e) => onUpdate({ title: e.target.value })}
-              placeholder="Step name"
+              placeholder={t('Step name', 'Nome da etapa')}
               className={cn(inputClass, 'min-w-0 flex-1')}
             />
             <input
-              aria-label={`Step ${n} hours`}
+              aria-label={t(`Step ${n} hours`, `Horas da etapa ${n}`)}
               inputMode="numeric"
               value={step.hours}
               onChange={(e) => onUpdate({ hours: e.target.value })}
@@ -190,7 +196,7 @@ function SortableStep({
             />
             <span className="text-muted-foreground text-sm">h</span>
             <input
-              aria-label={`Step ${n} minutes`}
+              aria-label={t(`Step ${n} minutes`, `Minutos da etapa ${n}`)}
               inputMode="numeric"
               value={step.minutes}
               onChange={(e) => onUpdate({ minutes: e.target.value })}
@@ -202,7 +208,7 @@ function SortableStep({
           <button
             type="button"
             onClick={onOpen}
-            aria-label={`Open step ${n}: ${name}`}
+            aria-label={t(`Open step ${n}: ${name}`, `Abrir etapa ${n}: ${name}`)}
             className="hover:bg-accent/60 focus-visible:ring-ring/50 min-w-0 flex-1 truncate rounded-sm px-1 py-0.5 text-left text-sm outline-none focus-visible:ring-[3px]"
           >
             {name}
@@ -216,7 +222,7 @@ function SortableStep({
         <button
           type="button"
           onClick={onRemove}
-          aria-label={`Remove step ${n}`}
+          aria-label={t(`Remove step ${n}`, `Remover etapa ${n}`)}
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm outline-none focus-visible:ring-[3px]"
         >
           <X aria-hidden className="size-4" />

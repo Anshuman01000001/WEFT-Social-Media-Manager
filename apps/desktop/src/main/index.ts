@@ -1,5 +1,8 @@
+import { createTray } from './tray'
 import { join } from 'node:path'
-import { BrowserWindow, app, shell } from 'electron'
+import { STATE_CHANNELS } from './channels'
+import { BrowserWindow, app, shell, globalShortcut } from 'electron'
+import icon from '../../build/icon.png?asset'
 import { registerStateBridge } from './stateBridge'
 import { stateSourceKind } from './stateSourceKind'
 
@@ -15,6 +18,9 @@ function createWindow(): void {
     height: 720,
     show: false,
     autoHideMenuBar: true,
+    // The app icon, on the window and in the taskbar. macOS takes the icon
+    // from the bundle instead, so it is not set there.
+    ...(process.platform === 'linux' || process.platform === 'win32' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       // The renderer gets no Node access. Everything it needs goes through
@@ -31,13 +37,14 @@ function createWindow(): void {
 
   // Links to the outside world open in the user's browser, not in the app.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+    if (url.startsWith('https://')) void shell.openExternal(url)
     return { action: 'deny' }
   })
 
   // In development the renderer is served by Vite. In a packaged build it is
   // a file on disk.
-  const rendererUrl = process.env['ELECTRON_RENDERER_URL']
+  mainWindow.webContents.on('will-navigate', (event) => event.preventDefault())
+  const rendererUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
   if (rendererUrl) {
     void mainWindow.loadURL(rendererUrl)
   } else {
@@ -45,24 +52,62 @@ function createWindow(): void {
   }
 }
 
-app.whenReady().then(() => {
-  // Required on Windows for notifications and taskbar grouping to work.
-  app.setAppUserModelId('com.weft.app')
+// XWayland also sets WAYLAND_DISPLAY. An explicit X11 launch needs X11 grabs.
+if (process.platform === 'linux') {
+  const wayland =
+    process.env['WAYLAND_DISPLAY'] && app.commandLine.getSwitchValue('ozone-platform') !== 'x11'
+  const flag = wayland ? 'enable-features' : 'disable-features'
+  const features = app.commandLine.getSwitchValue(flag)
+  app.commandLine.appendSwitch(flag, [features, 'GlobalShortcutsPortal'].filter(Boolean).join(','))
+}
+app.on('will-quit', () => globalShortcut.unregisterAll())
 
-  // The live state's bridge to the renderer. KAN-53 drives `publishState`
-  // and `publishConnection` from its GET /state poll (see stateBridge.ts).
-  registerStateBridge(
-    () => BrowserWindow.getAllWindows()[0] ?? null,
-    stateSourceKind(process.env, app.isPackaged),
-  )
+function showLive(runId?: string) {
+  const win = BrowserWindow.getAllWindows()[0]
+  if (!win) {
+    createWindow()
+    return
+  }
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+  win.webContents.send(STATE_CHANNELS.live, runId)
+}
 
-  createWindow()
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('second-instance', () => {
+    if (app.isReady()) showLive()
   })
-})
+  app.whenReady().then(() => {
+    // The package is scoped (@weft/desktop), but the app on screen is WEFT.
+    // Without this the user-data folder is ".config/@weft/desktop".
+    app.setName('WEFT')
 
+    // Required on Windows for notifications and taskbar grouping to work.
+    app.setAppUserModelId('com.weft.app')
+
+    // The live state's bridge to the renderer. KAN-53 drives `publishState`
+    // and `publishConnection` from its GET /state poll (see stateBridge.ts).
+    registerStateBridge(
+      () => BrowserWindow.getAllWindows()[0] ?? null,
+      stateSourceKind(process.env, app.isPackaged),
+      showLive,
+    )
+
+    createWindow()
+
+    createTray(() => showLive())
+    const registered = globalShortcut.register('CommandOrControl+Shift+Space', () => showLive())
+    if (!registered)
+      console.warn(
+        'WEFT global shortcut unavailable. Check shortcut conflicts or portal permissions.',
+      )
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
+}
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })

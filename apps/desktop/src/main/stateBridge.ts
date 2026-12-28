@@ -1,38 +1,20 @@
+import { setCount } from './tray'
 import type {
   CompleteStepResult,
   Connection,
   LiveState,
+  MailSettings,
   SaveWorkflowResult,
   StateSourceKind,
   WorkflowDraft,
   WriteFailure,
   WriteResult,
 } from '@weft/shared'
-import { ipcMain, type BrowserWindow } from 'electron'
+import { app, ipcMain, type BrowserWindow } from 'electron'
 import { STATE_CHANNELS } from './channels'
 
-/**
- * The live state's door into the renderer. KAN-53 plugs in here.
- *
- * The renderer never touches the network. It asks through `window.weft.state`
- * (preload), which lands on the handlers below. Everything the screens need
- * is already wired; what is missing is the cloud itself:
- *
- *   1. Poll `GET /state` every 15 s while the window is open, and once on
- *      focus, resume and wake. After each success call `publishState(state)`
- *      and `publishConnection({ status: 'live', lastSyncAt })`. On failure
- *      call `publishConnection({ status: 'offline', lastSyncAt, message })`.
- *   2. Replace `completeStep` below with `POST /step-runs/:id/complete`,
- *      then poll at once so every screen sees the change.
- *   3. Replace the workflow handlers with `POST /workflows` (new),
- *      `PUT /workflows/:id` (edit), `DELETE /workflows/:id` (archive) and
- *      `POST /workflows/:id/restore`. The worker checks the draft with
- *      `checkDraft` and writes the change log with `describeChanges`, both
- *      from @weft/shared. Then poll at once.
- *
- * Until then it answers "not connected", which is also what the screens show
- * when you start the app with WEFT_STATE_SOURCE=cloud.
- */
+import { connectCloud } from './cloud'
+
 export interface StateBridge {
   /** Hand a fresh snapshot to the renderer. Call after every successful GET /state. */
   publishState(state: LiveState): void
@@ -43,45 +25,80 @@ export interface StateBridge {
 export function registerStateBridge(
   getWindow: () => BrowserWindow | null,
   stateSource: StateSourceKind,
+  showLive: (runId?: string) => void,
 ): StateBridge {
   let lastState: LiveState | null = null
-  let connection: Connection = {
-    status: 'offline',
-    lastSyncAt: null,
-    message: 'Cloud sync is not built yet (KAN-53).',
-  }
+  let connection: Connection = { status: 'connecting' }
 
-  ipcMain.handle(STATE_CHANNELS.config, () => ({ stateSource }))
-  ipcMain.handle(STATE_CHANNELS.getState, () => lastState)
-  ipcMain.handle(STATE_CHANNELS.getConnection, () => connection)
+  function handle<T extends unknown[]>(
+    channel: string,
+    handler: (event: Electron.IpcMainInvokeEvent, ...args: T) => unknown,
+  ): void {
+    ipcMain.handle(channel, (event, ...args: T) => {
+      const contents = getWindow()?.webContents
+      if (!contents || event.sender !== contents || event.senderFrame !== contents.mainFrame)
+        throw new Error('Unexpected IPC sender')
+      return handler(event, ...args)
+    })
+  }
+  handle(STATE_CHANNELS.count, (_event, count: number) => {
+    if (stateSource === 'sample') setCount(count)
+  })
+  handle(STATE_CHANNELS.login, (_event, value?: boolean) => {
+    if (!app.isPackaged || !['darwin', 'win32'].includes(process.platform)) return null
+    if (typeof value === 'boolean') app.setLoginItemSettings({ openAtLogin: value })
+    return app.getLoginItemSettings().openAtLogin
+  })
+  handle(STATE_CHANNELS.history, (_event, id: string, status: string, offset: number) =>
+    cloud?.history(id, status, offset),
+  )
+  handle(STATE_CHANNELS.config, () => ({ stateSource }))
+  handle(STATE_CHANNELS.getState, () => lastState)
+  handle(STATE_CHANNELS.getConnection, () => connection)
 
   const notConnected: WriteFailure = {
     ok: false,
     reason: 'offline',
-    message: "The app isn't connected to the cloud yet",
+    message: 'This operation is unavailable. Check your connection and try again.',
   }
 
-  // KAN-53: replace with POST /step-runs/:id/complete.
-  ipcMain.handle(
-    STATE_CHANNELS.completeStep,
-    async (_event, _stepRunId: string): Promise<CompleteStepResult> => notConnected,
-  )
-  // KAN-53: replace with POST /workflows or PUT /workflows/:id.
-  ipcMain.handle(
+  handle(STATE_CHANNELS.completeStep, async (_event, id: string): Promise<CompleteStepResult> => {
+    try {
+      return (await cloud?.complete(id)) ?? notConnected
+    } catch {
+      return notConnected
+    }
+  })
+  handle(
     STATE_CHANNELS.saveWorkflow,
-    async (_event, _draft: WorkflowDraft): Promise<SaveWorkflowResult> => notConnected,
+    async (_event, draft: WorkflowDraft): Promise<SaveWorkflowResult> => {
+      try {
+        return (await cloud?.save(draft)) ?? notConnected
+      } catch {
+        return notConnected
+      }
+    },
   )
-  // KAN-53: replace with DELETE /workflows/:id and POST /workflows/:id/restore.
-  ipcMain.handle(
-    STATE_CHANNELS.deleteWorkflow,
-    async (_event, _workflowId: string): Promise<WriteResult> => notConnected,
-  )
-  ipcMain.handle(
-    STATE_CHANNELS.restoreWorkflow,
-    async (_event, _workflowId: string): Promise<WriteResult> => notConnected,
-  )
+  for (const channel of [STATE_CHANNELS.deleteWorkflow, STATE_CHANNELS.restoreWorkflow]) {
+    handle(channel, async (_event, id: string): Promise<WriteResult> => {
+      try {
+        return (
+          (await cloud?.archive(id, channel === STATE_CHANNELS.restoreWorkflow)) ?? notConnected
+        )
+      } catch {
+        return notConnected
+      }
+    })
+  }
+  handle(STATE_CHANNELS.setup, async (_event, url: string, key: string) => {
+    try {
+      return (await cloud?.setup(url, key)) ?? 'invalid'
+    } catch {
+      return 'invalid'
+    }
+  })
 
-  return {
+  const bridge: StateBridge = {
     publishState(state) {
       lastState = state
       getWindow()?.webContents.send(STATE_CHANNELS.state, state)
@@ -91,4 +108,22 @@ export function registerStateBridge(
       getWindow()?.webContents.send(STATE_CHANNELS.connection, next)
     },
   }
+
+  const cloud = stateSource === 'cloud' ? connectCloud(bridge, showLive) : null
+  handle(STATE_CHANNELS.settings, async (_event, value: MailSettings, test: boolean) => {
+    try {
+      return (await cloud?.settings(value, test)) ?? false
+    } catch {
+      return false
+    }
+  })
+  handle(STATE_CHANNELS.ack, async (_event, ids: string[]) => {
+    try {
+      await cloud?.ack(ids)
+      return true
+    } catch {
+      return false
+    }
+  })
+  return bridge
 }

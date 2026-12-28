@@ -1,5 +1,6 @@
-name: Release desktop
+name: Build desktop installers
 on:
+  workflow_dispatch:
   push:
     tags: ['v*.*.*']
 permissions:
@@ -12,8 +13,14 @@ jobs:
     if: needs.checks.outputs.desktop == 'true'
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # A .dmg can only be built on macOS, and the Windows installer needs
+        # Windows, so each platform is built on its own runner.
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # Unsigned builds: the demo is not signed or notarized, so the packager
+      # must not go looking for a certificate.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,25 +30,16 @@ jobs:
           node-version: '22.x'
       - run: npm install -g pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
-      - run: node -e "require('node:assert').strictEqual(process.env.GITHUB_REF_NAME, 'v'+require('./apps/desktop/package.json').version)"
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: node -e "require('node:assert').strictEqual(process.env.GITHUB_REF_NAME, 'v'+require('./apps/desktop/package.json').version)"
       - run: pnpm -r run build
       - run: pnpm --dir apps/desktop run package
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.os }}
-          path: apps/desktop/release/*.${{ runner.os == 'Windows' && 'exe' || 'AppImage' }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
           if-no-files-found: error
-  publish:
-    needs: package
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: installer-*
-          merge-multiple: true
-          path: installers
-      - run: gh release create "$GITHUB_REF_NAME" installers/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
-        env:
-          GH_TOKEN: ${{ github.token }}
