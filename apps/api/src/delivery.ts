@@ -17,6 +17,29 @@ interface Letter {
   deadline: number | null
   attempts: number
 }
+/**
+ * The App Password as Gmail expects it: sixteen characters, no spaces.
+ *
+ * Google shows an App Password as four groups of four with spaces between
+ * them, and people paste it exactly as shown. The spaces are only there to
+ * be read, so they are removed before the password is used.
+ */
+export function appPassword(value: string): string {
+  return value.replace(/\s+/g, '')
+}
+
+/**
+ * Why a delivery failed, in one line.
+ *
+ * The whole message matters: Gmail says "535-5.7.8 Username and Password
+ * not accepted" for a wrong App Password, and something different again for
+ * an account that has none. Without it, every failure looks the same.
+ */
+export function errorMessage(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err)
+  return message.length > 200 ? message.slice(0, 200) : message
+}
+
 export function smtp(env: Env) {
   return async (letter: Letter) => {
     if (env.DEMO_TIME_SCALE || !env.SMTP_USER || !env.SMTP_APP_PASSWORD || !letter.recipient)
@@ -26,7 +49,7 @@ export function smtp(env: Env) {
       host: 'smtp.gmail.com',
       port: 465,
       secure: true,
-      auth: { user: env.SMTP_USER, pass: env.SMTP_APP_PASSWORD },
+      auth: { user: env.SMTP_USER, pass: appPassword(env.SMTP_APP_PASSWORD) },
       connectionTimeout: 10000,
       greetingTimeout: 10000,
       socketTimeout: 15000,
@@ -86,13 +109,14 @@ export async function flushEmail(
     if (!claim.meta.changes) continue
     try {
       await send({ ...letter, recipient })
-    } catch {
+    } catch (err) {
       await db
         .prepare(
-          "UPDATE notification_log SET status=?,error='Email delivery failed',next_attempt_at=? WHERE id=? AND attempts=?",
+          'UPDATE notification_log SET status=?,error=?,next_attempt_at=? WHERE id=? AND attempts=?',
         )
         .bind(
           attempt >= 3 ? 'failed' : 'pending',
+          errorMessage(err),
           now + 60000 * 2 ** (attempt - 1),
           letter.id,
           attempt,
