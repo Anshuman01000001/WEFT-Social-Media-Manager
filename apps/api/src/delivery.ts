@@ -49,7 +49,7 @@ export function errorMessage(err: unknown): string {
  * address" before the handshake - while an explicit STARTTLS upgrade goes
  * through. Gmail offers both.
  */
-export function transportOptions(env: Env) {
+export function transportOptions(env: Env, type = 'notification') {
   return {
     host: 'smtp.gmail.com',
     port: 587,
@@ -59,6 +59,12 @@ export function transportOptions(env: Env) {
     connectionTimeout: 10000,
     greetingTimeout: 10000,
     socketTimeout: 15000,
+    // The SMTP conversation, in the Worker logs. It shows which step the
+    // connection reached, which is the only way to tell a broken handshake
+    // from a refused password. nodemailer hides the credentials; the message
+    // text is not hidden, so it is logged for a test mail and for whatever
+    // SMTP_DEBUG asks for, and not otherwise.
+    logger: Boolean(env.SMTP_DEBUG) || type === 'test',
   }
 }
 
@@ -67,7 +73,7 @@ export function smtp(env: Env) {
     if (env.DEMO_TIME_SCALE || !env.SMTP_USER || !env.SMTP_APP_PASSWORD || !letter.recipient)
       throw new Error('Mail unavailable')
     const { createTransport } = await import('nodemailer')
-    const transport = createTransport(transportOptions(env))
+    const transport = createTransport(transportOptions(env, letter.type))
     const title =
       letter.type === 'test'
         ? 'Test email'
