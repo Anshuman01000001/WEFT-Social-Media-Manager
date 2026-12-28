@@ -1,6 +1,6 @@
 # WEFT handoff · 28 December 2026
 
-For Claude Code and Codex. See [AGENTS.md](AGENTS.md) for commands and boundaries. This work follows `c048fb3` on `feat/packaging-and-icons`. Production deployment remains pending.
+For Claude Code and Codex. See [AGENTS.md](AGENTS.md) for commands and boundaries. PR #4 merged on 28 December, so `main` is at `f273d78` and carries the whole of `feat/packaging-and-icons`. Production is deployed.
 
 ## Jira review and implementation
 
@@ -21,10 +21,10 @@ Read the four In Progress issues through the local Codex Atlassian MCP connectio
 ## Running and validation
 
 - See [AGENTS.md](AGENTS.md) for commands. After building, run `pnpm --dir apps/desktop exec electron .` for samples. Workflow changes reset on restart.
-- Apply migrations through `0003_delivery.sql` locally with `pnpm --dir apps/api run db:migrate:local`. Configure `API_KEY` in the ignored Worker `.dev.vars`. For development cloud mode set `WEFT_STATE_SOURCE=cloud`, `WEFT_API_URL=http://localhost:8787` and the matching `WEFT_API_KEY` in the Electron main process environment. Packaged mode requires HTTPS and always uses cloud. Without configuration it opens Connect to WEFT. Use the updated Worker for the new routes. Production is unchanged.
+- Apply migrations through `0003_delivery.sql` locally with `pnpm --dir apps/api run db:migrate:local`. Configure `API_KEY` in the ignored Worker `.dev.vars`. For development cloud mode set `WEFT_STATE_SOURCE=cloud`, `WEFT_API_URL=http://localhost:8787` and the matching `WEFT_API_KEY` in the Electron main process environment. Packaged mode requires HTTPS and always uses cloud. Without configuration it opens Connect to WEFT. Use the updated Worker for the new routes. Production runs the same code: the Deploy Worker workflow deployed `main` on the merge of PR #4, and the remote database is at `0003_delivery.sql`.
 - State refreshes every 15 seconds and on focus/resume. The disposable `snapshot.sqlite` in Electron userData holds unencrypted workflow data scoped to the connection, without the API key. Offline writes are blocked and never queued.
 - Arch Linux passed `pnpm run verify`, coverage and build including Worker dry run. Vitest passed 338 tests in 29 files. Shared coverage reached 98.87% lines and 97.29% branches. Electron exercised create, edit, archive, restore and run history against disposable local D1, then reopened cached data after Worker shutdown. Sample navigation and Portuguese settings passed on Wayland. X11 shortcut passed previously. Wayland portal activation and a real keychain round trip remain unverified. Electron warns that synchronous safeStorage availability checks are deprecated.
-- SMTP transport was mocked. Verify the KAN-47 sender prerequisites and run a separately authorized Gmail delivery check with `SMTP_USER` and `SMTP_APP_PASSWORD` in Worker secrets before sign-off. No real email was sent.
+- SMTP transport was mocked. The production Worker now has `SMTP_USER` and `SMTP_APP_PASSWORD` set, so the KAN-47 sender prerequisites can finally be checked: 2-Step Verification on the account, an App Password rather than the account password, and `SMTP_USER` matching the From address Gmail accepts. `POST /test-email` sends one message through the outbox and reports whether it went. No real email was sent before 28 December.
 
 ## Packaging
 

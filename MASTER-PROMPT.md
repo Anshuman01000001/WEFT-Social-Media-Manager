@@ -32,12 +32,16 @@ what exists.
 
 ## Current state
 
-- Branch `feat/packaging-and-icons` at `7e55db8`, **pushed**. `main` is still at
-  `51ff838`, so this feature branch is **not merged yet**.
+- PR #4 merged on 28 December. `main` is at `f273d78` and carries the whole of
+  `feat/packaging-and-icons`; that branch is merged and can be deleted.
 - Working tree clean. 338 tests in 29 files, all passing.
 - The Worker is a real Cloudflare Worker now: it owns the one-minute cron, the
   tick, the outbox and the notification pipeline, against D1 with migrations
-  through `0003_delivery.sql`.
+  through `0003_delivery.sql`. It is **deployed to production**: the **Deploy
+  Worker** workflow runs on every `main` push that touches the Worker, applies
+  the remote migrations and health-checks the endpoint afterwards. It deployed
+  the merge of PR #4 on 28 December, and the remote database is at
+  `0003_delivery.sql`.
 - The Electron app is a real client: it polls `GET /state`, writes through the
   API, keeps a disposable `snapshot.sqlite` cache in `userData`, and has the
   tray, the global shortcut, the settings screen and the packaged installers.
@@ -79,12 +83,19 @@ in the Electron main-process environment.
 
 Work through these in order; each is a real, named gap.
 
-1. **Production deployment is pending.** The Worker is not deployed to
-   production. `DEPLOY_WORKER` is a repository variable and the first deploy is
-   a manual run of the **Deploy Worker** workflow from `main`.
-2. **No real email has ever been sent.** SMTP was mocked. Verify the KAN-47
-   sender prerequisites, then run a separately authorised Gmail delivery check
-   with `SMTP_USER` and `SMTP_APP_PASSWORD` in the Worker secrets.
+1. **Production is deployed but unproven.** The Worker went live on 27
+   December and the **Deploy Worker** workflow has deployed `main` on every
+   push since, including the merge of PR #4. `DEPLOY_WORKER` is set, the
+   remote database is at `0003_delivery.sql`, and the workflow health-checks
+   the endpoint after each deploy. What is missing is real use of it: nothing
+   has pointed the app at production yet, and no email has left it.
+2. **No real email has ever been sent.** SMTP was mocked. The production
+   Worker has `SMTP_USER` and `SMTP_APP_PASSWORD` set, so the sender
+   prerequisites are worth checking before the first delivery: 2-Step
+   Verification on the account, an App Password rather than the account
+   password, and `SMTP_USER` matching the From address Gmail will accept.
+   `POST /test-email` sends one message through the outbox and reports whether
+   it went; that is the check to run.
 3. **Wayland portal activation and a real keychain round trip are unverified.**
    Sample navigation and Portuguese settings passed on Wayland; the X11 shortcut
    passed earlier.
