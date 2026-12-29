@@ -77,6 +77,33 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+it('asks the Worker for the run history of one workflow', async () => {
+  const page = {
+    stats: { total: 1, passed: 1, failed: 0, average: 60000 },
+    runs: [],
+    more: false,
+  }
+  const fetchMock = vi.fn(
+    async () =>
+      new Response(JSON.stringify(page), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  mocks.loadConnection.mockReturnValue({
+    pair: { origin: 'https://worker.example', key: 'k' },
+    pinned: false,
+  })
+  const cloud = connectCloud(bridge(), vi.fn())
+
+  expect(await cloud.history('w 1', 'completed', 50)).toEqual(page)
+  expect(fetchMock).toHaveBeenCalledWith(
+    new URL('https://worker.example/history/w%201?status=completed&offset=50'),
+    expect.objectContaining({ method: 'GET' }),
+  )
+})
+
 it('refuses to point the app somewhere else while the environment pinned the Worker', async () => {
   mocks.loadConnection.mockReturnValue({
     pair: { origin: 'https://pinned.example', key: 'k' },
