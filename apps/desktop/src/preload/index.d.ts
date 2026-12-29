@@ -58,6 +58,8 @@ export interface WeftApi {
   ack?(ids: string[]): Promise<boolean>
   /** The platform the app is running on. */
   platform: string
+  /** The version of the app that is running. */
+  version?(): Promise<string>
   state: WeftStateApi
 }
 

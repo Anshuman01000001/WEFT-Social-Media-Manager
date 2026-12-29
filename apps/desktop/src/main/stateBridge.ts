@@ -55,6 +55,8 @@ export function registerStateBridge(
     cloud?.history(id, status, offset),
   )
   handle(STATE_CHANNELS.config, () => ({ stateSource }))
+  // Which build this is, so a user can tell when they report a problem.
+  handle(STATE_CHANNELS.version, () => app.getVersion())
   handle(STATE_CHANNELS.getState, () => lastState)
   handle(STATE_CHANNELS.getConnection, () => connection)
   handle(STATE_CHANNELS.target, () => cloud?.target() ?? { origin: null, pinned: false })

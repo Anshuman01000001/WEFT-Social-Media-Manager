@@ -243,3 +243,15 @@ it('opens the usage timeline and filters without altering the total', async () =
   expect(screen.getByText('Total runs')).toBeInTheDocument()
   stop()
 })
+
+it('shows which version is running, so a problem can be reported', async () => {
+  const before = window.weft
+  window.weft = { version: async () => '0.1.0' } as unknown as Window['weft']
+  try {
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: 'General settings' }))
+    expect(await screen.findByText(/v0\.1\.0/)).toBeInTheDocument()
+  } finally {
+    window.weft = before
+  }
+})

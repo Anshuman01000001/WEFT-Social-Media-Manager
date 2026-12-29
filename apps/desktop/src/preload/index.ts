@@ -53,6 +53,7 @@ const api: WeftApi = {
     ipcRenderer.invoke(STATE_CHANNELS.historyCleanup, mode) as Promise<CleanupPlan | null>,
   ack: (ids) => ipcRenderer.invoke(STATE_CHANNELS.ack, ids) as Promise<boolean>,
   platform: process.platform,
+  version: () => ipcRenderer.invoke(STATE_CHANNELS.version) as Promise<string>,
   state: {
     config: () =>
       ipcRenderer.invoke(STATE_CHANNELS.config) as Promise<{ stateSource: StateSourceKind }>,

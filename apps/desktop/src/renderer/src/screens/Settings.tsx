@@ -21,6 +21,13 @@ export function Settings() {
   const [email, setEmail] = useState<string>()
   const [percent, setPercent] = useState<string>()
   const [login, setLogin] = useState<boolean | null>(null)
+  const [version, setVersion] = useState('')
+  useEffect(() => {
+    void window.weft
+      ?.version?.()
+      .then(setVersion)
+      .catch(() => undefined)
+  }, [])
   useEffect(() => {
     void window.weft
       ?.login?.()
@@ -122,6 +129,7 @@ export function Settings() {
         </label>
         <p className="text-muted-foreground">
           {displayDate(now)} · {clockTime(now, format)}
+          {version && ` · v${version}`}
         </p>
       </div>
       {login !== null && (
