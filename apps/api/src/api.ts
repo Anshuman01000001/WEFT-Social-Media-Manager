@@ -21,7 +21,11 @@ const stepQuery = `SELECT id,run_id runId,step_id stepId,title,estimate_minutes 
  activated_at activatedAt,completed_at completedAt,status,early_minutes earlyMinutes FROM step_runs`
 const reply = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { 'cache-control': 'no-store' } })
-const invalid = () => reply({ ok: false }, 400)
+const invalid = () =>
+  reply(
+    { ok: false, reason: 'rejected', code: 'invalid-request', message: 'Invalid request.' },
+    400,
+  )
 
 async function snapshot(env: Env, now: number): Promise<Snapshot> {
   const db = env.DB
@@ -81,7 +85,15 @@ async function complete(db: D1Database, id: string, now: number) {
   const index = results.findIndex((s) => s.id === id)
   const step = results[index]
   const conflict = () =>
-    reply({ ok: false, reason: 'rejected', message: 'This step is no longer available.' }, 409)
+    reply(
+      {
+        ok: false,
+        reason: 'rejected',
+        code: 'step-unavailable',
+        message: 'This step is no longer available.',
+      },
+      409,
+    )
   if (!step || !canComplete(results, index, now)) return conflict()
   const threshold = (await preferences(db)).rewardThresholdRatio
   const reward = earlyMinutes(now, step.dueAt, step.estimateMinutes, threshold)

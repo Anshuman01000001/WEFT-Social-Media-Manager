@@ -19,6 +19,8 @@ export const STATE_CHANNELS = {
   getConnection: 'weft:connection:get',
   /** invoke() -> ConnectionTarget: which Worker, and whether it is pinned */
   target: 'weft:connection:target',
+  /** invoke(Language): the language the main process should speak */
+  setLanguage: 'weft:language',
   /** main -> renderer push: LiveState, after every successful GET /state */
   state: 'weft:state',
   /** main -> renderer push: Connection, whenever it changes */

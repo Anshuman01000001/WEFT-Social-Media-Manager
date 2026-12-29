@@ -1,4 +1,5 @@
-import { setCount } from './tray'
+import { setCount, refreshTray } from './tray'
+import { setLanguage, type Language } from './text'
 import type {
   CompleteStepResult,
   Connection,
@@ -56,6 +57,10 @@ export function registerStateBridge(
   handle(STATE_CHANNELS.getState, () => lastState)
   handle(STATE_CHANNELS.getConnection, () => connection)
   handle(STATE_CHANNELS.target, () => cloud?.target() ?? { origin: null, pinned: false })
+  handle(STATE_CHANNELS.setLanguage, (_event, language: Language) => {
+    setLanguage(language)
+    refreshTray()
+  })
 
   const notConnected: WriteFailure = {
     ok: false,

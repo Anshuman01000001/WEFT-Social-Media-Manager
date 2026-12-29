@@ -236,11 +236,11 @@ describe('around the list', () => {
       connection: {
         status: 'offline',
         lastSyncAt: null,
-        message: 'Cloud sync is not built yet (KAN-53).',
+        reason: 'sync-failed',
       },
     })
     expect(screen.getByRole('alert')).toHaveTextContent(
-      "Offline. Changes can't be saved until the connection is back. Cloud sync is not built yet (KAN-53).",
+      "Offline. Changes can't be saved until the connection is back. Unable to sync. Retrying automatically.",
     )
   })
 
