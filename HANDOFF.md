@@ -84,7 +84,11 @@ On 29 December the AppImage was built on Arch and launched: it mounted through F
 
 The desktop Actions workflow builds all three platforms on their own runners and uploads every installer as an artifact. A version tag (`v0.1.0`) triggers a build and collects the installers into a draft release. Windows signing is wired to the `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets, so the build stays unsigned until a certificate is added. Before public distribution configure Windows Authenticode signing and timestamping, and Apple Developer ID signing, hardened runtime, notarization and stapling.
 
-**v0.1.0 was tagged on 29 December.** The tag is on `b517b1d`, which is `main` with the packaging merged in. The release carries the AppImage, DEB, RPM and tar.gz for Linux, the NSIS installer and the portable executable for Windows, and the DMGs and ZIPs for macOS. It is created as a **draft**: publishing it is a person's decision. The builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn on the first run.
+**v0.1.2 was tagged on 29 December** and its draft release is on the releases page: the AppImage, DEB, RPM and tar.gz for Linux, and the NSIS installer and the portable executable for Windows. It is a **draft** — publishing it is a person's decision. The builds are unsigned, so Windows SmartScreen will warn on the first run.
+
+**macOS is not in this release.** The macOS runner pool did not give this repository a runner within the fifteen minutes a queued job waits, twice. The mac targets are still configured in `electron-builder.yml`, so a build on a Mac still produces the DMGs and ZIPs — the release workflow simply does not ask for a macOS runner yet.
+
+Three tags exist: `v0.1.0` and `v0.1.1` are dead (their runs built Linux and Windows and then failed before the release was made) and can be deleted; `v0.1.2` is the one that shipped.
 
 ## Waiting to be merged
 
