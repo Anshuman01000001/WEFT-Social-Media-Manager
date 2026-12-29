@@ -40,7 +40,7 @@ async function start() {
       connection: {
         status: 'offline',
         lastSyncAt: null,
-        message: 'Desktop connection failed. Reopen WEFT to retry.',
+        reason: 'desktop-failed',
       },
     })
   }

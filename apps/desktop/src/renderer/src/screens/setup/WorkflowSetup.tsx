@@ -1,3 +1,4 @@
+import { connectionText } from '../../app/connectionText'
 import { useText } from '../../app/timeFormat'
 import { useTimeFormat } from '../../app/timeFormat'
 /**
@@ -131,7 +132,9 @@ export function WorkflowSetupView({
       <section className="mx-auto max-w-4xl">
         <h1 className="sr-only">{t('Workflow setup', 'Configurar fluxos')}</h1>
         <p className="text-muted-foreground">
-          {connection.status === 'offline' ? connection.message : t('Connecting…', 'Conectando…')}
+          {connection.status === 'offline'
+            ? connectionText(connection.reason, t)
+            : t('Connecting…', 'Conectando…')}
         </p>
       </section>
     )
@@ -278,7 +281,7 @@ export function WorkflowSetupView({
       )}
 
       {rows.length > 0 && (
-        <ul aria-label="Workflows" className="flex flex-col gap-2">
+        <ul aria-label={t('Workflows', 'Fluxos')} className="flex flex-col gap-2">
           {rows.map((row) =>
             editing?.mode === 'edit' && editing.workflowId === row.workflow.id ? (
               <li key={row.workflow.id}>{editor(row)}</li>

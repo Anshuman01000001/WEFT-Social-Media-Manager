@@ -49,7 +49,7 @@ export function Shell(): JSX.Element {
     }
   }, [])
   const connection = useLiveStore((s) => s.connection)
-  if (connection.status === 'offline' && connection.needsSetup)
+  if (connection.status === 'offline' && connection.reason === 'needs-setup')
     return (
       <main className="grid min-h-screen place-items-center p-6">
         <Connect />

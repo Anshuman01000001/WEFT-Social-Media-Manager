@@ -72,11 +72,25 @@ export type SaveWorkflowResult = { ok: true; workflowId: string } | WriteFailure
 /** The answer to deleting (archiving) or restoring a workflow. */
 export type WriteResult = { ok: true } | WriteFailure
 
+/**
+ * Why the app is offline. The main process knows why; the renderer says it
+ * in words, because only it knows the language.
+ */
+export type ConnectionReason =
+  /** The Worker could not be reached. The app is retrying. */
+  | 'sync-failed'
+  /** There is no Worker yet: the app has to be connected to one. */
+  | 'needs-setup'
+  /** The cloud source could not read the workflows. */
+  | 'load-failed'
+  /** The desktop app lost its bridge to the main process. */
+  | 'desktop-failed'
+
 /** Whether the app is in touch with the worker. */
 export type Connection =
   | { status: 'connecting' }
   | { status: 'live'; lastSyncAt: number }
-  | { status: 'offline'; needsSetup?: boolean; lastSyncAt: number | null; message: string }
+  | { status: 'offline'; lastSyncAt: number | null; reason: ConnectionReason }
 
 /**
  * Which Worker the app is talking to.

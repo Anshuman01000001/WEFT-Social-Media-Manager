@@ -1,3 +1,4 @@
+import { connectionText } from '../../app/connectionText'
 import { useText } from '../../app/timeFormat'
 import {
   classifyCompletion,
@@ -248,7 +249,7 @@ export function LiveWorkflowsView({
               ` Showing what the app last knew at ${formatTime(connection.lastSyncAt)}.`,
               ` Última atualização às ${formatTime(connection.lastSyncAt)}.`,
             )}{' '}
-          {t(connection.message, 'Tentando reconectar.')}
+          {connectionText(connection.reason, t)}
         </p>
       )}
 
@@ -298,7 +299,7 @@ export function LiveWorkflowsView({
 
       {/* Stays mounted while the last run collapses out, so its exit can play. */}
       {state && (
-        <ul aria-label="Open runs" className="flex flex-col">
+        <ul aria-label={t('Open runs', 'Execuções abertas')} className="flex flex-col">
           <AnimatePresence key={focused?.row.runId ?? 'all'} initial={false}>
             {visible.map(({ row, isEnding }) => (
               <RunRow

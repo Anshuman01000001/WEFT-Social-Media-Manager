@@ -621,7 +621,7 @@ function TagPicker({
         aria-label={t('New tag name', 'Nome da etiqueta')}
         autoFocus
         value={text}
-        placeholder="New tag"
+        placeholder={t('New tag', 'Nova etiqueta')}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {

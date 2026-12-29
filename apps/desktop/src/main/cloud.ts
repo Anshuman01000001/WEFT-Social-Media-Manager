@@ -94,7 +94,7 @@ export function connectCloud(bridge: StateBridge, showLive: (runId?: string) => 
       bridge.publishConnection({
         status: 'offline',
         lastSyncAt,
-        message: 'Unable to sync. Retrying automatically.',
+        reason: 'sync-failed',
       })
     } finally {
       polling = false
@@ -109,8 +109,7 @@ export function connectCloud(bridge: StateBridge, showLive: (runId?: string) => 
     bridge.publishConnection({
       status: 'offline',
       lastSyncAt: null,
-      message: 'Connect to the Worker to continue.',
-      needsSetup: true,
+      reason: 'needs-setup',
     })
 
   const timer = setInterval(() => void poll(), 15000)

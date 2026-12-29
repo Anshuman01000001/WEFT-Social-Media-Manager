@@ -33,7 +33,7 @@ export function createCloudSource(bridge: WeftStateApi): StateSource {
             onConnection({
               status: 'offline',
               lastSyncAt: null,
-              message: 'Could not load workflow data. Reopen WEFT to retry.',
+              reason: 'load-failed',
             })
         })
 

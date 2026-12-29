@@ -1,5 +1,6 @@
 import { Usage } from './Usage'
 import { useState } from 'react'
+import { connectionText } from '../app/connectionText'
 import type { WorkflowChange, WorkflowChangeKind } from '@weft/shared'
 import { useLiveStore, saveWorkflow, restoreWorkflow } from '../state/liveStore'
 import { useText, useTimeFormat, displayDate, clockTime } from '../app/timeFormat'
@@ -72,7 +73,9 @@ export function History() {
         </Button>
       </div>
       {state && !schema && <Usage state={state} />}
-      {connection.status === 'offline' && <p role="alert">{connection.message}</p>}
+      {connection.status === 'offline' && (
+        <p role="alert">{connectionText(connection.reason, t)}</p>
+      )}
       {error && (
         <p role="alert" className="text-red-600">
           {error}
