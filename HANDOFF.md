@@ -72,10 +72,10 @@ The desktop Actions workflow builds manually or on matching version tags. It upl
 
 Three branches, all CI-green, all still needing PRs:
 
-| Branch | Commits | What it holds |
-| --- | --- | --- |
-| `feat/gmail-api` | `18e69bb`, `25e0794` | docs only: production is in daily use, real email works |
-| `feat/i18n-pass` | `157b283`, `628c6d9`, `bfdae8c` | the Portuguese pass, the offline reason key, the main process's own languages |
-| `fix/second-instance-quit` | `c1a1c31` | the second-instance crash fix, and this handoff |
+| Branch                     | Commits                         | What it holds                                                                 |
+| -------------------------- | ------------------------------- | ----------------------------------------------------------------------------- |
+| `feat/gmail-api`           | `18e69bb`, `25e0794`            | docs only: production is in daily use, real email works                       |
+| `feat/i18n-pass`           | `157b283`, `628c6d9`, `bfdae8c` | the Portuguese pass, the offline reason key, the main process's own languages |
+| `fix/second-instance-quit` | `c1a1c31`                       | the second-instance crash fix, and this handoff                               |
 
 All three add the same `.claude/` entry to `.gitignore` and `.prettierignore` — Prettier does not read gitignore, so a developer's local `.claude/settings.local.json` fails the format check without it. The additions are identical, so they merge cleanly.
