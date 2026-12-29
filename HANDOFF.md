@@ -55,7 +55,7 @@ curl -s --netrc-file ~/.config/weft/jira-netrc \
 
 ## Still open
 
-1. **The installers have never been built by CI.** Every target is configured now — RPM, tar.gz and the Windows portable executable are new — but no workflow run has produced them, and Windows NSIS and the macOS DMGs have still never been built. There is **no public release job**, so the installers exist only as Actions artifacts. Before public distribution: Windows Authenticode signing and timestamping, Apple Developer ID signing, hardened runtime, notarization and stapling.
+1. **The installers have never been built by CI.** Every target is configured now — RPM, tar.gz and the Windows portable executable are new — but no workflow run has produced them, and Windows NSIS and the macOS DMGs have still never been built. On `feat/packaging` a version tag also collects every installer into a **draft** GitHub Release, so they are in one place; it stays a draft until it is published by hand. Before public distribution: Windows Authenticode signing and timestamping, Apple Developer ID signing, hardened runtime, notarization and stapling.
 2. **DEB installation on Debian is untested**, and the GitHub noreply maintainer address needs confirming before distribution.
 3. **Wayland portal activation and a real keychain round trip are still unverified.** The app now runs and the whole renderer translates on Wayland, and the shortcut call does not fail — but whether the portal grants the shortcut, and whether the keychain round trip works, are still not exercised.
 4. **Native tray interactions, notification clicks and login behaviour** still need platform checks.
@@ -82,7 +82,7 @@ Run `pnpm --dir apps/desktop run package` after building. It writes the installe
 
 On 29 December the AppImage was built on Arch and launched: it mounted through FUSE and opened the "Connect to WEFT" screen, which is what a packaged app must do. The DEB's control file was read and is right — the standard Electron dependencies, the GitHub noreply maintainer address, a description. The RPM could not be built on that machine (`rpmbuild` is absent) and is built on the CI runner instead, which installs it.
 
-The desktop Actions workflow builds all three platforms on their own runners and uploads every installer as an artifact. A version tag (`v0.1.0`) triggers a build. Windows signing is wired to the `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets, so the build stays unsigned until a certificate is added. Before public distribution configure Windows Authenticode signing and timestamping, and Apple Developer ID signing, hardened runtime, notarization and stapling.
+The desktop Actions workflow builds all three platforms on their own runners and uploads every installer as an artifact. A version tag (`v0.1.0`) triggers a build and collects the installers into a draft release. Windows signing is wired to the `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets, so the build stays unsigned until a certificate is added. Before public distribution configure Windows Authenticode signing and timestamping, and Apple Developer ID signing, hardened runtime, notarization and stapling.
 
 ## Waiting to be merged
 
