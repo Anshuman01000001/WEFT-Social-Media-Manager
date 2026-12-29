@@ -15,10 +15,11 @@ jobs:
       matrix:
         # A .dmg can only be built on macOS, and the Windows installer needs
         # Windows, so each platform is built on its own runner.
-        # The Intel macOS pool has runners far more often than the Apple
-        # Silicon one. It builds both architectures. (macos-26-large would be
-        # a larger runner, and those need a payment method.)
-        os: [ubuntu-latest, windows-latest, macos-26-intel]
+        # macOS is left out for now: the macOS runner pool did not give this
+        # repository a runner within the fifteen minutes a queued job waits.
+        # The mac targets are still configured in electron-builder.yml, so a
+        # build on a Mac still produces the DMGs and ZIPs.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       # Unsigned builds are still fine: the packager must not go looking for
