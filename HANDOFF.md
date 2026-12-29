@@ -4,9 +4,11 @@ For Claude Code and Codex. See [AGENTS.md](AGENTS.md) for commands and boundarie
 
 `main` is at `267f391` (PR #11, the Gmail API mailer). **Two branches are pushed and CI-green but not merged** — see "Waiting to be merged" below. `feat/gmail-api` is superseded and can be deleted once they land. Production is deployed, in daily use, and sends real email.
 
-## Read this first: the Jira connection is not set up
+## The Jira board
 
-The Jira list was never retrieved live. Everything about the tickets below comes from what the repository and this file already record, which is **not** the whole board — the repo only names 28 tickets, and others (KAN-26, 34, 36, 42, 45, 46, 48, 51, 52, 57, 60, 62, 64, 65, 69 and anything past KAN-69) are unmentioned, so their state is unknown.
+**The live board was read on 29 December** — 66 issues, where the repo only ever named 28. The board is now the truth, and it was behind the code: twenty tickets the app has already shipped still read To Do or In Progress. Those were moved on 29 December, each with a comment naming what proved it. The board now stands at **39 Done, 14 In Review, 12 To Do, 1 In Progress**.
+
+What is genuinely left on it: **KAN-68/69** (the history budget and its retention settings — built, awaiting review), **KAN-45** (Windows and macOS packaging), **KAN-61** (the platform checks), **KAN-62** (the updater, blocked on Gui), and the deferred social-media and reports work — KAN-6, 21–26 and 40.
 
 Jira is at `https://n3wleaf.atlassian.net`. There is **no Jira MCP tool in the Claude Code session** and no `jira` CLI; Codex has an Atlassian MCP at `https://mcp.atlassian.com/v2/mcp`, but its OAuth token is not reachable from here. The working path is a netrc file the user creates themselves, because the auto-mode classifier refuses to let an agent write or inline the token — it refused again on 29 December, even after the user approved it in the session, so the file has to come from the user's own shell:
 
@@ -41,6 +43,8 @@ curl -s --netrc-file ~/.config/weft/jira-netrc \
 
 **The app was run again on 29 December, on Wayland.** A second launch now prints nothing at all and exits with code 0 — it quits quietly, which is the fix working. The app itself starts, the Live workflows screen draws the sample workflows, the settings screen opens, and switching the language to Portuguese translates the whole renderer ("Configurações gerais", "Aparência", "Idioma", "Fuso horário"). The global shortcut call did not report a failure, so the Wayland path gets as far as registering — whether the portal grants it is still unverified.
 
+**The history budget and its retention settings are built (KAN-68, KAN-69), on `feat/history-budget`.** The history may not grow past 100 MB. The worker measures it hourly, warns once at 80% and once at 90% through the notification centre, and at 100% runs a cleanup pass that frees 10 MB — the three groups in the order the settings name, the oldest first inside a group, protected workflows never touched. When nothing can be freed the worker stops opening new runs and says so, once a day. Settings has a History section: the budget read-only, the order reorderable, "a long time" between 30 and 180 days, and the protected workflows. One deliberate difference from the ticket: **D1 cannot report its file size from inside the Worker** (`PRAGMA page_count` is not supported), so the budget measures the history's own bytes — which is exactly what a cleanup frees.
+
 **The Worker's refusals now arrive as a code, not as English.** The Worker does not know the user's language, so it answers a refused write with a `RejectionCode` (`workflow-conflict`, `step-unavailable`, `invalid-draft`, `invalid-request`) and keeps the English sentence only as a fallback. The app translates the code, the same way the offline reason already works. `packages/shared/src/live.ts` holds the type; `apps/desktop/src/renderer/src/app/rejectionText.ts` holds the words. Every screen that showed the Worker's sentence raw now goes through it.
 
 ## Three traps
@@ -51,16 +55,14 @@ curl -s --netrc-file ~/.config/weft/jira-netrc \
 
 ## Still open
 
-1. **KAN-68/69** — history retention and protected-workflow rules are outstanding, and there is no automated history deletion. The 52 failed outbox rows from the SMTP era are the proof.
-2. **Windows NSIS and Intel/Apple Silicon macOS DMGs have never been built.** The workflow uploads installers as Actions artifacts; there is **no public release job**. Before public distribution: Windows Authenticode signing and timestamping, Apple Developer ID signing, hardened runtime, notarization and stapling.
-3. **DEB installation on Debian is untested**, and the GitHub noreply maintainer address needs confirming before distribution.
-4. **Wayland portal activation and a real keychain round trip are still unverified.** The app now runs and the whole renderer translates on Wayland, and the shortcut call does not fail — but whether the portal grants the shortcut, and whether the keychain round trip works, are still not exercised.
-5. **Native tray interactions, notification clicks and login behaviour** still need platform checks.
-6. **Detailed cloud timeline queries need connectivity to work.** The whole path is sound while the app is connected: the renderer asks for the right workflow and the main process builds the right URL, and both are now covered by tests. What is missing is the run history in the local cache — `snapshot.sqlite` holds the `/state` snapshot only, so offline the timeline can say nothing but "reconnect".
-7. **The Gmail consent screen must be on "In production", not "Testing".** Google expires a refresh token after seven days otherwise, and email stops working with no error. Worth checking before it bites.
-8. **52 failed rows** sit in the production outbox, showing as red mail in the bell. They are terminal, so the cron will not retry them. Clearing them is one `DELETE`; it has not been done because it is a production write and it removes the record of the SMTP era. KAN-68 should solve it properly. **The user chose on 29 December to leave them for KAN-68.**
-9. **KAN-40** (reports) and **KAN-29** (weekly report) are deferred.
-10. **The live Jira list has never been read.** See the first section.
+1. **Windows NSIS and Intel/Apple Silicon macOS DMGs have never been built.** The workflow uploads installers as Actions artifacts; there is **no public release job**. Before public distribution: Windows Authenticode signing and timestamping, Apple Developer ID signing, hardened runtime, notarization and stapling.
+2. **DEB installation on Debian is untested**, and the GitHub noreply maintainer address needs confirming before distribution.
+3. **Wayland portal activation and a real keychain round trip are still unverified.** The app now runs and the whole renderer translates on Wayland, and the shortcut call does not fail — but whether the portal grants the shortcut, and whether the keychain round trip works, are still not exercised.
+4. **Native tray interactions, notification clicks and login behaviour** still need platform checks.
+5. **Detailed cloud timeline queries need connectivity to work.** The whole path is sound while the app is connected: the renderer asks for the right workflow and the main process builds the right URL, and both are now covered by tests. What is missing is the run history in the local cache — `snapshot.sqlite` holds the `/state` snapshot only, so offline the timeline can say nothing but "reconnect".
+6. **The Gmail consent screen must be on "In production", not "Testing".** Google expires a refresh token after seven days otherwise, and email stops working with no error. Worth checking before it bites.
+7. **52 failed rows** sit in the production outbox, showing as red mail in the bell. They are terminal, so the cron will not retry them. Clearing them is one `DELETE`; it has not been done because it is a production write and it removes the record of the SMTP era. KAN-68 should solve it properly. **The user chose on 29 December to leave them for KAN-68.**
+8. **KAN-40** (reports) and **KAN-29** (weekly report) are deferred.
 
 ## Running and validation
 
@@ -68,7 +70,7 @@ curl -s --netrc-file ~/.config/weft/jira-netrc \
 - Apply migrations through `0003_delivery.sql` locally with `pnpm --dir apps/api run db:migrate:local`. Configure `API_KEY` in the ignored Worker `.dev.vars`. For development cloud mode set `WEFT_STATE_SOURCE=cloud`, `WEFT_API_URL=http://localhost:8787` and the matching `WEFT_API_KEY` in the Electron main process environment. Packaged mode requires HTTPS and always uses cloud. Without configuration it opens Connect to WEFT.
 - `pnpm run dev:demo` runs the Worker on a 60× clock with its own database under `.wrangler/demo-state`, wiping it on every start, and fires the tick every 5 real seconds because `wrangler dev` never fires Cloudflare's cron on its own.
 - State refreshes every 15 seconds and on focus/resume. The disposable `snapshot.sqlite` in Electron userData holds unencrypted workflow data scoped to the connection, without the API key. Offline writes are blocked and never queued.
-- `pnpm run verify` is green: **368 tests in 34 files** on `main`, and **382 in 40** on `feat/i18n-pass`. Shared coverage 98.87% lines and 97.29% branches against the 80% gate.
+- `pnpm run verify` is green: **368 tests in 34 files** on `main`, **382 in 40** on `feat/i18n-pass`, and **413 in 43** on `feat/history-budget`. Shared coverage 99.09% lines and 96.17% branches against the 80% gate.
 - Production: the Worker is deployed, the remote database is at `0003_delivery.sql`, and `DEPLOY_WORKER` is set so the Deploy Worker workflow deploys `main` on every push that touches it.
 - Electron warns that synchronous safeStorage availability checks are deprecated.
 
@@ -86,6 +88,9 @@ Two branches, both CI-green, both still needing PRs:
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `fix/second-instance-quit` | the second-instance crash fix, and the rewritten handoff                                                                      |
 | `feat/i18n-pass`           | the Portuguese pass, the offline reason key, the main process's own languages, the run-timeline tests and the rejection codes |
+| `feat/history-budget`      | the history budget and its retention settings (KAN-68, KAN-69)                                                                |
+
+`feat/history-budget` is stacked on `feat/i18n-pass`. **Merging it to `main` applies migration `0004` to the production database and deploys the Worker**, because the Deploy Worker workflow runs on main pushes. `0004` is additive: two new tables and one new column, and it changes no existing row.
 
 `feat/i18n-pass` is stacked on `fix/second-instance-quit`: open its PR against that branch, and merge the fix first — after that the diff against `main` is the Portuguese pass alone.
 
