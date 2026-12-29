@@ -112,8 +112,11 @@ Work through these in order; each is a real, named gap.
 7. **KAN-40** (reports) is deferred.
 8. Native tray interactions, notification clicks and login behaviour still need
    platform checks.
-9. Some validation, system and error messages are still English; the Portuguese
-   pass is partial.
+9. **The Portuguese pass is nearly done.** Every string in the renderer is
+   translated, and the app now says why it is offline in the user's language.
+   Still English: the tray menu and the desktop notification body, which live
+   in the main process and would need the language pushed to them, and the
+   Worker's own validation messages, which come back from the API in English.
 10. Detailed cloud timeline queries need connectivity to work.
 
 ## Two traps that will bite you
