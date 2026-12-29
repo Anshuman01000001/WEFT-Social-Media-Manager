@@ -85,9 +85,12 @@ export async function accessToken(env: Env, now: number): Promise<string> {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'refresh_token',
-      refresh_token: env.GMAIL_REFRESH_TOKEN,
-      client_id: env.GMAIL_CLIENT_ID,
-      client_secret: env.GMAIL_CLIENT_SECRET,
+      // These three are copied by hand out of the Google Cloud console, and
+      // a stray newline in a client id is answered with "The OAuth client
+      // was not found", which looks like a wrong credential and is not.
+      refresh_token: env.GMAIL_REFRESH_TOKEN.trim(),
+      client_id: env.GMAIL_CLIENT_ID.trim(),
+      client_secret: env.GMAIL_CLIENT_SECRET.trim(),
     }),
   })
   if (!response.ok) throw new Error('Gmail refused the refresh token: ' + (await response.text()))
@@ -109,7 +112,7 @@ export function gmail(env: Env) {
     const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ raw: rawMessage(env.MAIL_FROM, letter) }),
+      body: JSON.stringify({ raw: rawMessage(env.MAIL_FROM.trim(), letter) }),
     })
     if (!response.ok)
       throw new Error(
