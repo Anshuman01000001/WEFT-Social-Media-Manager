@@ -60,7 +60,12 @@ if (process.platform === 'linux') {
   const features = app.commandLine.getSwitchValue(flag)
   app.commandLine.appendSwitch(flag, [features, 'GlobalShortcutsPortal'].filter(Boolean).join(','))
 }
-app.on('will-quit', () => globalShortcut.unregisterAll())
+app.on('will-quit', () => {
+  // A second instance quits before the app is ready, and Electron refuses
+  // the shortcut calls until it is. Without the guard the second instance
+  // crashes on its way out instead of closing quietly.
+  if (app.isReady()) globalShortcut.unregisterAll()
+})
 
 function showLive(runId?: string) {
   const win = BrowserWindow.getAllWindows()[0]
