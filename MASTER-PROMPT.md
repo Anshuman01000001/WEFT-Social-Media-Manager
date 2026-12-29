@@ -91,12 +91,13 @@ Work through these in order; each is a real, named gap.
    remote database is at `0003_delivery.sql`, and the workflow health-checks
    the endpoint after each deploy. What is missing is real use of it: nothing
    has pointed the app at production yet, and no email has left it.
-2. **No real email has ever been sent.** The mailer now goes through the
-   **Gmail API**, not SMTP: a Worker cannot open a raw SMTP connection to
-   Gmail, because the runtime drops the socket as soon as TLS is involved.
-   The API needs `MAIL_FROM`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` and
-   `GMAIL_REFRESH_TOKEN` on the Worker — `apps/api/README.md` has the steps.
-   Until they are set, `POST /test-email` answers 503.
+2. **The Gmail refresh token can expire.** Real email works since 28
+   December, through the **Gmail API** — a Worker cannot open a raw SMTP
+   connection to Gmail, because the runtime drops the socket as soon as TLS
+   is involved. The OAuth consent screen must be on **"In production", not
+   "Testing"**: Google expires a refresh token after seven days otherwise,
+   and email then stops working without an error. The failed rows left over
+   from the SMTP era are still in the outbox and want clearing.
 3. **Wayland portal activation and a real keychain round trip are unverified.**
    Sample navigation and Portuguese settings passed on Wayland; the X11 shortcut
    passed earlier.
