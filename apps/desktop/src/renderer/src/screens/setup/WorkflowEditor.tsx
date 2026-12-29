@@ -1,4 +1,5 @@
 import { useText } from '../../app/timeFormat'
+import { rejectionText } from '../../app/rejectionText'
 /**
  * The workflow editor (KAN-31 add, KAN-35 edit, KAN-63 tag). The same box
  * for both: "Add new workflow" opens it at the top of the screen, a row's pen
@@ -215,13 +216,15 @@ export function WorkflowEditor({
     setSaveError(null)
     const result = await onSave(draft)
     setSaving(false)
-    if (!result.ok)
+    if (!result.ok) {
+      const reason = rejectionText(result.code, result.message, t)
       setSaveError(
         t(
-          `Couldn't save: ${result.message}. Nothing was changed.`,
-          'Não foi possível salvar. Confira os campos e a conexão.',
+          `Couldn't save: ${reason}. Nothing was changed.`,
+          `Não foi possível salvar: ${reason}. Nada foi alterado.`,
         ),
       )
+    }
   }
 
   function save(): void {

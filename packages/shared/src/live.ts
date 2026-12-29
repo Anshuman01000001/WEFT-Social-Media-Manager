@@ -40,6 +40,22 @@ export interface LiveState {
   settings: Settings
 }
 
+/**
+ * Why the Worker refused a write.
+ *
+ * The Worker answers with a code, not with a sentence: it does not know the
+ * user's language, the app does. The app says it in words.
+ */
+export type RejectionCode =
+  /** The workflow changed since it was read, or is gone. */
+  | 'workflow-conflict'
+  /** The run is over: that step cannot be completed. */
+  | 'step-unavailable'
+  /** The draft failed the Worker's own check. */
+  | 'invalid-draft'
+  /** The Worker could not understand the request. */
+  | 'invalid-request'
+
 /** Why a write didn't happen. Nothing was changed. */
 export interface WriteFailure {
   ok: false
@@ -49,7 +65,9 @@ export interface WriteFailure {
    * error    - anything else
    */
   reason: 'offline' | 'rejected' | 'error'
-  /** Plain words, shown to the user as is. */
+  /** Why it was refused, when the other side said so. The app translates it. */
+  code?: RejectionCode
+  /** Plain words, shown to the user as is when there is no code to translate. */
   message: string
 }
 

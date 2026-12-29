@@ -1,4 +1,5 @@
 import { connectionText } from '../../app/connectionText'
+import { rejectionText } from '../../app/rejectionText'
 import { useText } from '../../app/timeFormat'
 import {
   classifyCompletion,
@@ -174,11 +175,12 @@ export function LiveWorkflowsView({
     const { title } = step
     const result = await onComplete(step.stepRunId)
     if (!result.ok) {
+      const reason = rejectionText(result.code, result.message, t)
       setNotice({
         tone: 'error',
         text: t(
-          `Couldn't save: ${result.message}. Nothing was changed.`,
-          'Não foi possível salvar. Verifique a conexão.',
+          `Couldn't save: ${reason}. Nothing was changed.`,
+          `Não foi possível salvar: ${reason}. Nada foi alterado.`,
         ),
       })
       return

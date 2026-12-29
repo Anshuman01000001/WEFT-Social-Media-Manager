@@ -11,6 +11,7 @@ import {
   type CompleteStepResult,
   type LiveState,
   type Run,
+  type RejectionCode,
   type SaveWorkflowResult,
   type Step,
   type StepRun,
@@ -103,7 +104,7 @@ export function createSampleSource(
       await wait()
       const now = clock.now()
       const target = world.stepRuns.find((sr) => sr.id === stepRunId)
-      if (!target) return rejected('That step no longer exists')
+      if (!target) return rejected('step-unavailable', 'That step no longer exists')
 
       const runSteps = world.stepRuns
         .filter((sr) => sr.runId === target.runId)
@@ -111,6 +112,7 @@ export function createSampleSource(
       const index = runSteps.findIndex((sr) => sr.id === stepRunId)
       if (!canComplete(runSteps, index, now)) {
         return rejected(
+          'step-unavailable',
           target.completedAt !== null
             ? 'That step is already done'
             : 'That step can no longer be completed: its run has ended',
@@ -144,11 +146,12 @@ export function createSampleSource(
         draft.id === null
           ? null
           : (world.workflows.find((wf) => wf.id === draft.id && wf.deletedAt === null) ?? null)
-      if (draft.id !== null && !existing) return rejected('That workflow no longer exists')
+      if (draft.id !== null && !existing)
+        return rejected('workflow-conflict', 'That workflow no longer exists')
 
       const check = checkDraft(draft, { now, savedNextStartAt: existing?.nextStartAt })
       const problem = check.problems[0]
-      if (problem) return rejected(problem.message)
+      if (problem) return rejected('invalid-draft', problem.message)
 
       const workflowId = existing?.id ?? newId('wf')
       const before = existing
@@ -201,7 +204,7 @@ export function createSampleSource(
     async deleteWorkflow(workflowId): Promise<WriteResult> {
       await wait()
       const target = world.workflows.find((wf) => wf.id === workflowId && wf.deletedAt === null)
-      if (!target) return rejected('That workflow no longer exists')
+      if (!target) return rejected('workflow-conflict', 'That workflow no longer exists')
       const now = clock.now()
       setDeleted(workflowId, now)
       record(workflowId, now, [
@@ -214,7 +217,7 @@ export function createSampleSource(
     async restoreWorkflow(workflowId): Promise<WriteResult> {
       await wait()
       const target = world.workflows.find((wf) => wf.id === workflowId && wf.deletedAt !== null)
-      if (!target) return rejected('That workflow was not deleted')
+      if (!target) return rejected('workflow-conflict', 'That workflow was not deleted')
       const now = clock.now()
       setDeleted(workflowId, null)
       record(workflowId, now, [
@@ -226,8 +229,8 @@ export function createSampleSource(
   }
 }
 
-function rejected(message: string): WriteFailure {
-  return { ok: false, reason: 'rejected', message }
+function rejected(code: RejectionCode, message: string): WriteFailure {
+  return { ok: false, reason: 'rejected', code, message }
 }
 
 /**

@@ -4,6 +4,7 @@ import { connectionText } from '../app/connectionText'
 import type { WorkflowChange, WorkflowChangeKind } from '@weft/shared'
 import { useLiveStore, saveWorkflow, restoreWorkflow } from '../state/liveStore'
 import { useText, useTimeFormat, displayDate, clockTime } from '../app/timeFormat'
+import { rejectionText } from '../app/rejectionText'
 import { Button } from '../components/ui/button'
 import { buildSetupRows, draftFrom } from './setup/model'
 
@@ -44,10 +45,10 @@ export function History() {
           estimateMinutes: Number(entry.detail.estimateMinutes),
         })
         const result = await saveWorkflow(draft)
-        if (!result.ok) setError(result.message)
+        if (!result.ok) setError(rejectionText(result.code, result.message, t))
       } else if (!entry) {
         const result = await restoreWorkflow(id)
-        if (!result.ok) setError(result.message)
+        if (!result.ok) setError(rejectionText(result.code, result.message, t))
       }
     } finally {
       setBusy(false)
