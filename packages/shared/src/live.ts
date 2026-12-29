@@ -135,6 +135,8 @@ export type StateSourceKind = 'sample' | 'cloud'
 export interface InboxItem {
   runId?: string
   id: string
+  /** The message, for the rows that carry one (the history budget's). */
+  detail?: string
   channel: 'os' | 'in_app' | 'email'
   type: string
   workflow: string

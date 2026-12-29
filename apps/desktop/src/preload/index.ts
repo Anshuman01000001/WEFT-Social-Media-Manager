@@ -1,5 +1,7 @@
 import type {
+  CleanupPlan,
   CompleteStepResult,
+  HistoryStatus,
   UsagePage,
   Connection,
   ConnectionTarget,
@@ -43,6 +45,12 @@ const api: WeftApi = {
     ipcRenderer.invoke(STATE_CHANNELS.setLanguage, language) as Promise<void>,
   settings: (value, test) =>
     ipcRenderer.invoke(STATE_CHANNELS.settings, value, test) as Promise<boolean>,
+  historyRetention: () =>
+    ipcRenderer.invoke(STATE_CHANNELS.historyRetention) as Promise<HistoryStatus | null>,
+  saveHistoryRetention: (value) =>
+    ipcRenderer.invoke(STATE_CHANNELS.historyRetention, value) as Promise<boolean>,
+  cleanupHistory: (mode) =>
+    ipcRenderer.invoke(STATE_CHANNELS.historyCleanup, mode) as Promise<CleanupPlan | null>,
   ack: (ids) => ipcRenderer.invoke(STATE_CHANNELS.ack, ids) as Promise<boolean>,
   platform: process.platform,
   state: {

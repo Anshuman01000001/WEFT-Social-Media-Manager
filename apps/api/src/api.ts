@@ -5,6 +5,7 @@ import {
   classifyCompletion,
   canComplete,
   earlyMinutes,
+  isLongAgoDaysValid,
   type StepRun,
   type Step,
   type Workflow,
@@ -15,6 +16,7 @@ import {
 import { clockConfigFrom } from './clock'
 import { preferences, flushEmail } from './delivery'
 import { gmail } from './gmail'
+import { historyStatus, planFor, retention, runCleanup, saveRetention } from './history'
 import type { Env } from './env'
 
 const stepQuery = `SELECT id,run_id runId,step_id stepId,title,estimate_minutes estimateMinutes,position,due_at dueAt,
@@ -46,7 +48,7 @@ async function snapshot(env: Env, now: number): Promise<Snapshot> {
   )
   const notifications = await rows<
     InboxItem & { status: string }
-  >(`SELECT n.id,n.run_id runId,n.channel,n.type,n.status,n.created_at createdAt,coalesce(w.name,'WEFT') workflow,s.title step
+  >(`SELECT n.id,n.run_id runId,n.channel,n.type,n.status,n.created_at createdAt,n.detail,coalesce(w.name,'WEFT') workflow,s.title step
  FROM notification_log n LEFT JOIN runs r ON n.run_id=r.id LEFT JOIN workflows w ON w.id=r.workflow_id LEFT JOIN step_runs s ON n.step_run_id=s.id
  WHERE n.id IN (SELECT id FROM notification_log WHERE channel='os' AND status='pending' ORDER BY created_at LIMIT 50)
  OR n.id IN (SELECT id FROM notification_log WHERE channel='in_app' OR (channel='email' AND status='failed')
@@ -127,6 +129,32 @@ export async function api(request: Request, env: Env, now: number) {
   if (!env.API_KEY || request.headers.get('Authorization') !== 'Bearer ' + env.API_KEY)
     return reply({ ok: false }, 401)
   if (request.method === 'GET' && path === '/state') return reply(await snapshot(env, now))
+  // The history budget and its settings (KAN-68, KAN-69).
+  if (path === '/history/retention') {
+    if (request.method === 'GET') return reply(await historyStatus(env.DB))
+    if (request.method === 'PUT') {
+      const data = await request.json<Record<string, unknown>>().catch(() => null)
+      if (!data || !isLongAgoDaysValid(data['longAgoDays'] as number)) return invalid()
+      const saved = await saveRetention(env.DB, {
+        longAgoDays: data['longAgoDays'] as number,
+        cleanupOrder: data['cleanupOrder'],
+        protectedWorkflowIds: data['protectedWorkflowIds'],
+      })
+      return reply({ ok: true, retention: saved })
+    }
+    return invalid()
+  }
+  if (path === '/history/cleanup/preview' && request.method === 'POST') {
+    const settings = await retention(env.DB)
+    const plan = await planFor(env.DB, settings, now)
+    return reply({ ok: true, items: plan.items, bytes: plan.bytes, blocked: plan.blocked })
+  }
+  if (path === '/history/cleanup' && request.method === 'POST') {
+    const settings = await retention(env.DB)
+    const plan = await planFor(env.DB, settings, now)
+    await runCleanup(env.DB, plan)
+    return reply({ ok: true, removed: plan.items.length, bytes: plan.bytes })
+  }
   if (request.method === 'GET' && path.startsWith('/history/'))
     return reply(
       await history(env.DB, decodeURIComponent(path.slice(9)), new URL(request.url).searchParams),

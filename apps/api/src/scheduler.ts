@@ -38,8 +38,16 @@ function groupSteps<T>(steps: T[], key: (step: T) => string) {
 }
 
 /** Read a single ordered snapshot per query. Every write is guarded against a
- * second tick, an edit, or a completion between the read and the D1 batch. */
-export async function tick(db: D1Database, now: number, scale: number): Promise<void> {
+ * second tick, an edit, or a completion between the read and the D1 batch.
+ *
+ * When the history budget is blocked, no new run is opened (KAN-68): the
+ * runs already open still finish, but no new history is written. */
+export async function tick(
+  db: D1Database,
+  now: number,
+  scale: number,
+  blocked = false,
+): Promise<void> {
   const pending: D1PreparedStatement[] = []
   function queue(sql: string, ...values: (string | number | null)[]) {
     pending.push(db.prepare(sql).bind(...values))
@@ -116,16 +124,20 @@ export async function tick(db: D1Database, now: number, scale: number): Promise<
     }
   }
 
-  const due = await db
-    .prepare(
-      `SELECT w.id workflowId,w.next_start_at nextStart,w.updated_at updated,
+  // When the budget is blocked, no new run is opened (KAN-68). The runs
+  // already open still finish: only new history stops.
+  const due = blocked
+    ? { results: [] as DueStep[] }
+    : await db
+        .prepare(
+          `SELECT w.id workflowId,w.next_start_at nextStart,w.updated_at updated,
  w.loop_interval_minutes interval,s.id,s.title,s.position,s.estimate_minutes estimate
  FROM workflows w JOIN steps s ON s.workflow_id=w.id
  WHERE w.is_active=1 AND w.deleted_at IS NULL AND w.next_start_at<=?
  ORDER BY w.id,s.position`,
-    )
-    .bind(now)
-    .all<DueStep>()
+        )
+        .bind(now)
+        .all<DueStep>()
   for (const [workflowId, steps] of groupSteps(due.results, (s) => s.workflowId)) {
     const workflow = steps[0]
     if (!workflow) continue

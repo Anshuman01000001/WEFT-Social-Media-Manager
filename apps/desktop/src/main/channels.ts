@@ -11,6 +11,10 @@ export const STATE_CHANNELS = {
   live: 'weft:live',
   settings: 'weft:settings',
   ack: 'weft:ack',
+  /** invoke() -> HistoryStatus; invoke(value) -> save the retention settings */
+  historyRetention: 'weft:history:retention',
+  /** invoke('preview' | 'run') -> the cleanup plan, or the result of running it */
+  historyCleanup: 'weft:history:cleanup',
   /** invoke() -> { stateSource: 'sample' | 'cloud' } */
   config: 'weft:config',
   /** invoke() -> LiveState | null: the last snapshot the main process has */

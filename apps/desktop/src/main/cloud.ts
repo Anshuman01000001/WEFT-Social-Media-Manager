@@ -3,6 +3,9 @@ import { text } from './text'
 import { loadConnection, remember } from './credentials'
 import { credentials, readCache, writeCache } from './storage'
 import type {
+  CleanupPlan,
+  HistoryRetention,
+  HistoryStatus,
   SaveWorkflowResult,
   UsagePage,
   WorkflowDraft,
@@ -150,6 +153,14 @@ export function connectCloud(bridge: StateBridge, showLive: (runId?: string) => 
     },
     /** Which Worker the app is talking to, for the settings screen. */
     target: () => ({ origin: pair?.origin ?? null, pinned }),
+    historyStatus: () => request<HistoryStatus>('/history/retention'),
+    saveHistoryRetention: (value: HistoryRetention) =>
+      request<{ ok: boolean }>('/history/retention', value, 'PUT'),
+    cleanupHistory: (mode: 'preview' | 'run') =>
+      request<CleanupPlan>(
+        '/history/cleanup' + (mode === 'preview' ? '/preview' : ''),
+        mode === 'run' ? {} : undefined,
+      ),
     save: (draft: WorkflowDraft) =>
       write<SaveWorkflowResult>(
         draft.id ? '/workflows/' + encodeURIComponent(draft.id) : '/workflows',

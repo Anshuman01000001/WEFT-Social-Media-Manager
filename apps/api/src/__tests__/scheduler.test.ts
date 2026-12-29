@@ -12,7 +12,7 @@ import { tick } from '../scheduler'
 function fixture() {
   const db = new DatabaseSync(':memory:')
   const dir = join(dirname(fileURLToPath(import.meta.url)), '../../migrations')
-  for (const name of ['0001_init', '0002_schema_v2', '0003_delivery'])
+  for (const name of ['0001_init', '0002_schema_v2', '0003_delivery', '0004_history_budget'])
     db.exec(readFileSync(join(dir, name + '.sql'), 'utf8'))
   db.exec(`INSERT INTO workflows(id,name,loop_interval_minutes,next_start_at,created_at,updated_at) VALUES ('w','Film',10,0,0,0);
  INSERT INTO steps VALUES ('a','w',1,'Film',1),('b','w',2,'Post',2);`)
