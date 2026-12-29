@@ -100,6 +100,30 @@ it('trades the refresh token for an access token', async () => {
   expect(body.get('refresh_token')).toBe('refresh-token')
 })
 
+it('trims the credentials, because a pasted newline looks like a wrong client', async () => {
+  const fetchMock = vi.fn(
+    async (_url: string, _init?: RequestInit) =>
+      new Response(JSON.stringify({ access_token: 'access-1', expires_in: 3600 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+
+  await accessToken(
+    env({
+      GMAIL_CLIENT_ID: 'client-id\n',
+      GMAIL_CLIENT_SECRET: ' client-secret ',
+      GMAIL_REFRESH_TOKEN: 'refresh-token\n',
+    }),
+    1000,
+  )
+  const body = fetchMock.mock.calls[0]?.[1]?.body as URLSearchParams
+  expect(body.get('client_id')).toBe('client-id')
+  expect(body.get('client_secret')).toBe('client-secret')
+  expect(body.get('refresh_token')).toBe('refresh-token')
+})
+
 it('keeps the access token until it is nearly expired', async () => {
   const fetchMock = vi.fn(
     async (_url: string, _init?: RequestInit) =>

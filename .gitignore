@@ -26,3 +26,6 @@ Thumbs.db
 
 # Electron builder cache
 electron-builder-cache/
+
+# Local tool settings, written by the tools themselves. They are not ours.
+.claude/settings.local.json
