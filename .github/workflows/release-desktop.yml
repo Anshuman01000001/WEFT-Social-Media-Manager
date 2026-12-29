@@ -56,9 +56,11 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: package
-    # A tag means people are going to download these, not just CI.
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [checks, package]
+    # A tag means people are going to download these, not just CI. The
+    # release is made even if one platform failed to build, so the ones that
+    # did are still available. CI itself must have passed.
+    if: always() && needs.checks.result == 'success' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -72,6 +74,8 @@ jobs:
         run: |
           set -euo pipefail
           files=$(find installers -type f ! -name '*.blockmap')
+          echo "Attaching:"
+          for f in $files; do echo "  $f"; done
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" $files --clobber
           else
