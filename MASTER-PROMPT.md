@@ -39,8 +39,12 @@ what exists.
   merged" in `HANDOFF.md`.
 - Both open branches used to revert the Gmail trim fix (`a2e3ea9`, PR #11);
   they were cut from `646bf37` and now carry it. Nothing was force-pushed.
-- `pnpm run verify` is green: **368 tests in 34 files** on `main`, **376 in 37**
+- `pnpm run verify` is green: **368 tests in 34 files** on `main`, **382 in 40**
   on `feat/i18n-pass`. Shared coverage 98.87% lines and 97.29% branches.
+- The Worker refuses a write with a **code**, not with English: `RejectionCode`
+  lives in `@weft/shared`, the app translates it in
+  `apps/desktop/src/renderer/src/app/rejectionText.ts`. The English sentence is
+  only a fallback for a code the app does not know.
 - The Worker is a real Cloudflare Worker now: it owns the one-minute cron, the
   tick, the outbox and the notification pipeline, against D1 with migrations
   through `0003_delivery.sql`. It is **deployed to production**: the **Deploy
@@ -113,16 +117,12 @@ Work through these in order; each is a real, named gap.
    while the app is connected and is now covered by tests; what is missing is
    the run history in the local cache, so offline the timeline can only say to
    reconnect.
-7. **The Worker's validation messages are still English.** Everything in the
-   renderer and in the main process is translated. `History.tsx` shows the
-   Worker's message raw; the fix is the reason-key pattern the offline reason
-   already uses.
-8. **The Gmail consent screen must be on "In production", not "Testing".**
+7. **The Gmail consent screen must be on "In production", not "Testing".**
    Google expires a refresh token after seven days otherwise, and email then
    stops working with no error.
-9. **KAN-40** (reports) and **KAN-29** (weekly report) are deferred.
-10. **The live Jira list has never been read.** `HANDOFF.md` says how to
-    connect; the repo only names 28 of the tickets.
+8. **KAN-40** (reports) and **KAN-29** (weekly report) are deferred.
+9. **The live Jira list has never been read.** `HANDOFF.md` says how to
+   connect; the repo only names 28 of the tickets.
 
 ## Two traps that will bite you
 

@@ -41,6 +41,8 @@ curl -s --netrc-file ~/.config/weft/jira-netrc \
 
 **The app was run again on 29 December, on Wayland.** A second launch now prints nothing at all and exits with code 0 — it quits quietly, which is the fix working. The app itself starts, the Live workflows screen draws the sample workflows, the settings screen opens, and switching the language to Portuguese translates the whole renderer ("Configurações gerais", "Aparência", "Idioma", "Fuso horário"). The global shortcut call did not report a failure, so the Wayland path gets as far as registering — whether the portal grants it is still unverified.
 
+**The Worker's refusals now arrive as a code, not as English.** The Worker does not know the user's language, so it answers a refused write with a `RejectionCode` (`workflow-conflict`, `step-unavailable`, `invalid-draft`, `invalid-request`) and keeps the English sentence only as a fallback. The app translates the code, the same way the offline reason already works. `packages/shared/src/live.ts` holds the type; `apps/desktop/src/renderer/src/app/rejectionText.ts` holds the words. Every screen that showed the Worker's sentence raw now goes through it.
+
 ## Three traps
 
 1. **Raw SMTP from a Worker is a dead end.** On port 465 the egress proxy refuses the connection outright (`proxy request failed, cannot connect to the specified address`). On port 587 the TCP connect and the STARTTLS handshake both succeed and the socket then dies before the server sends a byte (`Connection closed unexpectedly`). Neither is a credential problem — no password was ever offered to Gmail. Use the Gmail API.
@@ -55,11 +57,10 @@ curl -s --netrc-file ~/.config/weft/jira-netrc \
 4. **Wayland portal activation and a real keychain round trip are still unverified.** The app now runs and the whole renderer translates on Wayland, and the shortcut call does not fail — but whether the portal grants the shortcut, and whether the keychain round trip works, are still not exercised.
 5. **Native tray interactions, notification clicks and login behaviour** still need platform checks.
 6. **Detailed cloud timeline queries need connectivity to work.** The whole path is sound while the app is connected: the renderer asks for the right workflow and the main process builds the right URL, and both are now covered by tests. What is missing is the run history in the local cache — `snapshot.sqlite` holds the `/state` snapshot only, so offline the timeline can say nothing but "reconnect".
-7. **The Worker's validation messages are still English.** The app shows them as they arrive. `History.tsx` shows the Worker's message raw, with no translation; the fix is the reason-key pattern the offline reason already uses.
-8. **The Gmail consent screen must be on "In production", not "Testing".** Google expires a refresh token after seven days otherwise, and email stops working with no error. Worth checking before it bites.
-9. **52 failed rows** sit in the production outbox, showing as red mail in the bell. They are terminal, so the cron will not retry them. Clearing them is one `DELETE`; it has not been done because it is a production write and it removes the record of the SMTP era. KAN-68 should solve it properly. **The user chose on 29 December to leave them for KAN-68.**
-10. **KAN-40** (reports) and **KAN-29** (weekly report) are deferred.
-11. **The live Jira list has never been read.** See the first section.
+7. **The Gmail consent screen must be on "In production", not "Testing".** Google expires a refresh token after seven days otherwise, and email stops working with no error. Worth checking before it bites.
+8. **52 failed rows** sit in the production outbox, showing as red mail in the bell. They are terminal, so the cron will not retry them. Clearing them is one `DELETE`; it has not been done because it is a production write and it removes the record of the SMTP era. KAN-68 should solve it properly. **The user chose on 29 December to leave them for KAN-68.**
+9. **KAN-40** (reports) and **KAN-29** (weekly report) are deferred.
+10. **The live Jira list has never been read.** See the first section.
 
 ## Running and validation
 
@@ -67,7 +68,7 @@ curl -s --netrc-file ~/.config/weft/jira-netrc \
 - Apply migrations through `0003_delivery.sql` locally with `pnpm --dir apps/api run db:migrate:local`. Configure `API_KEY` in the ignored Worker `.dev.vars`. For development cloud mode set `WEFT_STATE_SOURCE=cloud`, `WEFT_API_URL=http://localhost:8787` and the matching `WEFT_API_KEY` in the Electron main process environment. Packaged mode requires HTTPS and always uses cloud. Without configuration it opens Connect to WEFT.
 - `pnpm run dev:demo` runs the Worker on a 60× clock with its own database under `.wrangler/demo-state`, wiping it on every start, and fires the tick every 5 real seconds because `wrangler dev` never fires Cloudflare's cron on its own.
 - State refreshes every 15 seconds and on focus/resume. The disposable `snapshot.sqlite` in Electron userData holds unencrypted workflow data scoped to the connection, without the API key. Offline writes are blocked and never queued.
-- `pnpm run verify` is green: **368 tests in 34 files** on `main`, and **376 in 37** on `feat/i18n-pass`. Shared coverage 98.87% lines and 97.29% branches against the 80% gate.
+- `pnpm run verify` is green: **368 tests in 34 files** on `main`, and **382 in 40** on `feat/i18n-pass`. Shared coverage 98.87% lines and 97.29% branches against the 80% gate.
 - Production: the Worker is deployed, the remote database is at `0003_delivery.sql`, and `DEPLOY_WORKER` is set so the Deploy Worker workflow deploys `main` on every push that touches it.
 - Electron warns that synchronous safeStorage availability checks are deprecated.
 
@@ -81,10 +82,10 @@ The desktop Actions workflow builds manually or on matching version tags. It upl
 
 Two branches, both CI-green, both still needing PRs:
 
-| Branch                     | Tip       | What it holds                                                                                             |
-| -------------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| `fix/second-instance-quit` | `68d80cd` | the second-instance crash fix, and this handoff                                                           |
-| `feat/i18n-pass`           | `9357651` | the Portuguese pass, the offline reason key, the main process's own languages, and the run-timeline tests |
+| Branch                     | What it holds                                                                                                                 |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `fix/second-instance-quit` | the second-instance crash fix, and the rewritten handoff                                                                      |
+| `feat/i18n-pass`           | the Portuguese pass, the offline reason key, the main process's own languages, the run-timeline tests and the rejection codes |
 
 `feat/i18n-pass` is stacked on `fix/second-instance-quit`: open its PR against that branch, and merge the fix first — after that the diff against `main` is the Portuguese pass alone.
 
