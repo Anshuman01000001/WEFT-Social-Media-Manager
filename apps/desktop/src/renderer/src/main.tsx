@@ -25,6 +25,17 @@ useTimeFormat.subscribe((next, prev) => {
   if (next.theme !== prev.theme) applyTheme()
 })
 
+// The tray and the desktop notifications live in the main process, which has
+// no store of its own. Tell it which language to speak.
+function applyLanguage() {
+  const { language } = useTimeFormat.getState()
+  void window.weft?.setLanguage?.(language)
+}
+applyLanguage()
+useTimeFormat.subscribe((next, prev) => {
+  if (next.language !== prev.language) applyLanguage()
+})
+
 // Sample data or the cloud, as the app was started (WEFT_STATE_SOURCE).
 async function start() {
   try {
@@ -40,7 +51,7 @@ async function start() {
       connection: {
         status: 'offline',
         lastSyncAt: null,
-        message: 'Desktop connection failed. Reopen WEFT to retry.',
+        reason: 'desktop-failed',
       },
     })
   }

@@ -142,7 +142,7 @@ import { vi, afterEach } from 'vitest'
 afterEach(() => resetLiveStore())
 it('requires a connection before opening a new cloud profile', async () => {
   useLiveStore.setState({
-    connection: { status: 'offline', needsSetup: true, message: '', lastSyncAt: null },
+    connection: { status: 'offline', reason: 'needs-setup', lastSyncAt: null },
   })
   const before = window.weft
   const connect = vi.fn().mockResolvedValue('locked')

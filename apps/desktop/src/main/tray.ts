@@ -1,5 +1,6 @@
 import { app, Menu, nativeImage, Tray } from 'electron'
 import icon from '../../build/icon.png?asset'
+import { text } from './text'
 
 let tray: Tray | undefined
 let paused = false
@@ -15,15 +16,16 @@ export function setCount(value: number) {
 let open: () => void
 function refresh() {
   if (!tray) return
-  const label = count + ' running workflow' + (count === 1 ? '' : 's')
+  const strings = text()
+  const label = strings.running(count)
   tray.setToolTip('WEFT · ' + label)
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Open WEFT', click: open },
+      { label: strings.open, click: open },
       { label, enabled: false },
       {
         type: 'checkbox',
-        label: 'Pause desktop notifications',
+        label: strings.pause,
         checked: paused,
         click: () => {
           paused = !paused
@@ -31,9 +33,14 @@ function refresh() {
         },
       },
       { type: 'separator' },
-      { label: 'Quit WEFT', click: () => app.quit() },
+      { label: strings.quit, click: () => app.quit() },
     ]),
   )
+}
+
+/** Rebuild the menu, so a change of language shows up straight away. */
+export function refreshTray(): void {
+  refresh()
 }
 export function createTray(show: () => void) {
   open = show

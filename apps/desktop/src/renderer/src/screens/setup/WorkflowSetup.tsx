@@ -1,3 +1,5 @@
+import { connectionText } from '../../app/connectionText'
+import { rejectionText } from '../../app/rejectionText'
 import { useText } from '../../app/timeFormat'
 import { useTimeFormat } from '../../app/timeFormat'
 /**
@@ -131,7 +133,9 @@ export function WorkflowSetupView({
       <section className="mx-auto max-w-4xl">
         <h1 className="sr-only">{t('Workflow setup', 'Configurar fluxos')}</h1>
         <p className="text-muted-foreground">
-          {connection.status === 'offline' ? connection.message : t('Connecting…', 'Conectando…')}
+          {connection.status === 'offline'
+            ? connectionText(connection.reason, t)
+            : t('Connecting…', 'Conectando…')}
         </p>
       </section>
     )
@@ -156,26 +160,30 @@ export function WorkflowSetupView({
     setError(null)
     const result = await onDelete(row.workflow.id)
     if (result.ok) setUndo({ workflowId: row.workflow.id, name: row.workflow.name, ripe: false })
-    else
+    else {
+      const reason = rejectionText(result.code, result.message, t)
       setError(
         t(
-          `Couldn't delete ${row.workflow.name}: ${result.message}. Nothing was changed.`,
-          `Não foi possível excluir ${row.workflow.name}.`,
+          `Couldn't delete ${row.workflow.name}: ${reason}. Nothing was changed.`,
+          `Não foi possível excluir ${row.workflow.name}: ${reason}. Nada foi alterado.`,
         ),
       )
+    }
   }
 
   async function restore(): Promise<void> {
     if (!undo) return
     const result = await onRestore(undo.workflowId)
     if (result.ok) setUndo(null)
-    else
+    else {
+      const reason = rejectionText(result.code, result.message, t)
       setError(
         t(
-          `Couldn't restore ${undo.name}: ${result.message}.`,
-          `Não foi possível restaurar ${undo.name}.`,
+          `Couldn't restore ${undo.name}: ${reason}.`,
+          `Não foi possível restaurar ${undo.name}: ${reason}.`,
         ),
       )
+    }
   }
 
   const editor = (row: SetupRow | null): JSX.Element => (
@@ -278,7 +286,7 @@ export function WorkflowSetupView({
       )}
 
       {rows.length > 0 && (
-        <ul aria-label="Workflows" className="flex flex-col gap-2">
+        <ul aria-label={t('Workflows', 'Fluxos')} className="flex flex-col gap-2">
           {rows.map((row) =>
             editing?.mode === 'edit' && editing.workflowId === row.workflow.id ? (
               <li key={row.workflow.id}>{editor(row)}</li>

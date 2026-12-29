@@ -1,4 +1,5 @@
 import { notificationsPaused, setCount } from './tray'
+import { text } from './text'
 import { loadConnection, remember } from './credentials'
 import { credentials, readCache, writeCache } from './storage'
 import type {
@@ -57,7 +58,7 @@ export function connectCloud(bridge: StateBridge, showLive: (runId?: string) => 
       awaitingShow.add(item.id)
       const note = new Notification({
         title: item.workflow,
-        body: item.step ? item.step + ' is overdue.' : 'Workflow started.',
+        body: item.step ? text().overdue(item.step) : text().started,
       })
       note.on('click', () => showLive(item.runId))
       note.once('failed', () => awaitingShow.delete(item.id))
@@ -94,7 +95,7 @@ export function connectCloud(bridge: StateBridge, showLive: (runId?: string) => 
       bridge.publishConnection({
         status: 'offline',
         lastSyncAt,
-        message: 'Unable to sync. Retrying automatically.',
+        reason: 'sync-failed',
       })
     } finally {
       polling = false
@@ -109,8 +110,7 @@ export function connectCloud(bridge: StateBridge, showLive: (runId?: string) => 
     bridge.publishConnection({
       status: 'offline',
       lastSyncAt: null,
-      message: 'Connect to the Worker to continue.',
-      needsSetup: true,
+      reason: 'needs-setup',
     })
 
   const timer = setInterval(() => void poll(), 15000)

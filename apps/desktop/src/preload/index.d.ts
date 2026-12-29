@@ -15,6 +15,8 @@ import type {
   WorkflowDraft,
   WriteResult,
 } from '@weft/shared'
+import type { Language } from '../main/text'
+import type { Language } from '../main/text'
 
 /** The live state, through the main process (see main/stateBridge.ts). */
 export interface WeftStateApi {
@@ -45,6 +47,8 @@ export interface WeftApi {
   login?(value?: boolean): Promise<boolean | null>
   count?(value: number): Promise<void>
   onLive?(listener: (runId?: string) => void): () => void
+  /** Tell the main process which language the tray and notifications should use. */
+  setLanguage?(language: Language): Promise<void>
   settings?(value: import('@weft/shared').MailSettings, test: boolean): Promise<boolean>
   ack?(ids: string[]): Promise<boolean>
   /** The platform the app is running on. */

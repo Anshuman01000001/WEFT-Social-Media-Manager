@@ -5,6 +5,7 @@ import {
   type Workflow,
   type Step,
   type ChangeEntry,
+  type RejectionCode,
 } from '@weft/shared'
 
 function valid(value: unknown): value is WorkflowDraft {
@@ -30,17 +31,19 @@ function valid(value: unknown): value is WorkflowDraft {
     )
   )
 }
-const reject = (message = 'Invalid workflow.', status = 400) =>
-  Response.json({ ok: false, reason: 'rejected', message }, { status })
-const conflict = () => reject('Workflow changed or unavailable. Refresh and try again.', 409)
+const reject = (code: RejectionCode, message: string, status = 400) =>
+  Response.json({ ok: false, reason: 'rejected', code, message }, { status })
+const conflict = () =>
+  reject('workflow-conflict', 'Workflow changed or unavailable. Refresh and try again.', 409)
 
 export async function workflowRequest(req: Request, db: D1Database, now: number) {
   const path = new URL(req.url).pathname
   const match = /^\/workflows(?:\/([\w-]+)(\/restore)?)?$/.exec(path)
-  if (!match) return reject()
+  if (!match) return reject('invalid-request', 'Invalid workflow.')
   const [, id, restore] = match
   const archive = req.method === 'DELETE'
-  if (req.method !== (restore || !id ? 'POST' : archive ? 'DELETE' : 'PUT')) return reject()
+  if (req.method !== (restore || !id ? 'POST' : archive ? 'DELETE' : 'PUT'))
+    return reject('invalid-request', 'Invalid workflow.')
   const raw = id
     ? await db
         .prepare(
@@ -75,9 +78,10 @@ export async function workflowRequest(req: Request, db: D1Database, now: number)
     ]
   } else {
     const draft = await req.json().catch(() => null)
-    if (!valid(draft) || draft.id !== (id ?? null)) return reject()
+    if (!valid(draft) || draft.id !== (id ?? null))
+      return reject('invalid-draft', 'Invalid workflow.')
     const problem = checkDraft(draft, { now, savedNextStartAt: before?.nextStartAt }).problems[0]
-    if (problem) return reject(problem.message)
+    if (problem) return reject('invalid-draft', problem.message)
     const old = before
       ? (
           await db
@@ -90,7 +94,7 @@ export async function workflowRequest(req: Request, db: D1Database, now: number)
       : []
     const existing = new Set(old.map((s) => s.id))
     const ids = draft.steps.flatMap((s) => (s.id === null ? [] : [s.id]))
-    if (new Set(ids).size !== ids.length) return reject()
+    if (new Set(ids).size !== ids.length) return reject('invalid-draft', 'Invalid workflow.')
     const restored = ids.filter((key) => !existing.has(key))
     if (restored.length) {
       const allowed = await db
@@ -99,7 +103,8 @@ export async function workflowRequest(req: Request, db: D1Database, now: number)
         )
         .bind(workflowId, JSON.stringify(restored))
         .all()
-      if (allowed.results.length !== restored.length) return reject()
+      if (allowed.results.length !== restored.length)
+        return reject('invalid-draft', 'Invalid workflow.')
     }
     const workflow: Workflow = {
       ...draft,

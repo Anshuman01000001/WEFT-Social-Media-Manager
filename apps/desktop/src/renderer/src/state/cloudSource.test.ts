@@ -66,7 +66,7 @@ describe('the cloud source (the main process, through the preload bridge)', () =
     const onConnection = vi.fn()
     createCloudSource(fake.bridge).subscribe({ onState, onConnection })
     fake.push(snapshot)
-    const offline: Connection = { status: 'offline', lastSyncAt: 1, message: 'down' }
+    const offline: Connection = { status: 'offline', lastSyncAt: 1, reason: 'sync-failed' }
     fake.pushConnection(offline)
     expect(onState).toHaveBeenCalledWith(snapshot)
     expect(onConnection).toHaveBeenCalledWith(offline)
@@ -102,7 +102,7 @@ it('reports IPC startup failures without exposing error details', async () => {
     expect(onConnection).toHaveBeenLastCalledWith({
       status: 'offline',
       lastSyncAt: null,
-      message: 'Could not load workflow data. Reopen WEFT to retry.',
+      reason: 'load-failed',
     }),
   )
 })
