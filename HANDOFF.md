@@ -55,7 +55,7 @@ curl -s --netrc-file ~/.config/weft/jira-netrc \
 
 ## Still open
 
-1. **Windows NSIS and Intel/Apple Silicon macOS DMGs have never been built.** The workflow uploads installers as Actions artifacts; there is **no public release job**. Before public distribution: Windows Authenticode signing and timestamping, Apple Developer ID signing, hardened runtime, notarization and stapling.
+1. **The installers have never been built by CI.** Every target is configured now — RPM, tar.gz and the Windows portable executable are new — but no workflow run has produced them, and Windows NSIS and the macOS DMGs have still never been built. There is **no public release job**, so the installers exist only as Actions artifacts. Before public distribution: Windows Authenticode signing and timestamping, Apple Developer ID signing, hardened runtime, notarization and stapling.
 2. **DEB installation on Debian is untested**, and the GitHub noreply maintainer address needs confirming before distribution.
 3. **Wayland portal activation and a real keychain round trip are still unverified.** The app now runs and the whole renderer translates on Wayland, and the shortcut call does not fail — but whether the portal grants the shortcut, and whether the keychain round trip works, are still not exercised.
 4. **Native tray interactions, notification clicks and login behaviour** still need platform checks.
@@ -76,19 +76,24 @@ curl -s --netrc-file ~/.config/weft/jira-netrc \
 
 ## Packaging
 
-Run `pnpm --dir apps/desktop run build:linux` after building. Launch `apps/desktop/release/WEFT-0.1.0.AppImage` on Arch. Use `--ozone-platform=x11` or `--ozone-platform=wayland` if necessary. AppImage passed on Wayland and the extracted `WEFT-0.1.0-amd64.deb` executable passed on X11 with a Mesa warning. Both passed local file loading, IPC, renderer isolation and first-run connection screen checks. DEB installation on Debian remains untested. Confirm the GitHub noreply maintainer address before distribution.
+Run `pnpm --dir apps/desktop run package` after building. It writes the installers into `apps/desktop/release/`.
 
-The desktop Actions workflow builds manually or on matching version tags. It uploads installers only. Native Windows NSIS and Intel/Apple Silicon macOS DMGs remain untested. Before public distribution configure Windows Authenticode signing and timestamping, Apple Developer ID signing, hardened runtime, notarization and stapling. Keep credentials in CI secrets. No public release job is configured.
+**Linux** builds an AppImage, a DEB, an RPM and a tar.gz. **Windows** builds an NSIS installer and a portable executable that runs with no install. **macOS** keeps its Intel and Apple Silicon DMGs and ZIPs. The AppImage is the one to try first on an unfamiliar distro: it runs without installing anything. These targets are on `feat/packaging`, which is based on `main` and merges independently of the other branches.
+
+On 29 December the AppImage was built on Arch and launched: it mounted through FUSE and opened the "Connect to WEFT" screen, which is what a packaged app must do. The DEB's control file was read and is right — the standard Electron dependencies, the GitHub noreply maintainer address, a description. The RPM could not be built on that machine (`rpmbuild` is absent) and is built on the CI runner instead, which installs it.
+
+The desktop Actions workflow builds all three platforms on their own runners and uploads every installer as an artifact. A version tag (`v0.1.0`) triggers a build. Windows signing is wired to the `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets, so the build stays unsigned until a certificate is added. Before public distribution configure Windows Authenticode signing and timestamping, and Apple Developer ID signing, hardened runtime, notarization and stapling.
 
 ## Waiting to be merged
 
 Two branches, both CI-green, both still needing PRs:
 
-| Branch                     | What it holds                                                                                                                 |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `fix/second-instance-quit` | the second-instance crash fix, and the rewritten handoff                                                                      |
-| `feat/i18n-pass`           | the Portuguese pass, the offline reason key, the main process's own languages, the run-timeline tests and the rejection codes |
-| `feat/history-budget`      | the history budget and its retention settings (KAN-68, KAN-69)                                                                |
+| Branch                     | What it holds                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `fix/second-instance-quit` | the second-instance crash fix, and the rewritten handoff                                                                        |
+| `feat/i18n-pass`           | the Portuguese pass, the offline reason key, the main process's own languages, the run-timeline tests and the rejection codes   |
+| `feat/history-budget`      | the history budget and its retention settings (KAN-68, KAN-69)                                                                  |     |
+| `feat/packaging`           | RPM, tar.gz and the Windows portable executable, and the workflow that builds them. Based on `main`, so it merges independently |
 
 `feat/history-budget` is stacked on `feat/i18n-pass`. **Merging it to `main` applies migration `0004` to the production database and deploys the Worker**, because the Deploy Worker workflow runs on main pushes. `0004` is additive: two new tables and one new column, and it changes no existing row.
 
