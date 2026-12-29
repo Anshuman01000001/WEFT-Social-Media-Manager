@@ -39,6 +39,8 @@ const api: WeftApi = {
       'connected' | 'invalid' | 'locked' | 'pinned'
     >,
   onLive: (listener) => listen(STATE_CHANNELS.live, listener),
+  setLanguage: (language) =>
+    ipcRenderer.invoke(STATE_CHANNELS.setLanguage, language) as Promise<void>,
   settings: (value, test) =>
     ipcRenderer.invoke(STATE_CHANNELS.settings, value, test) as Promise<boolean>,
   ack: (ids) => ipcRenderer.invoke(STATE_CHANNELS.ack, ids) as Promise<boolean>,
