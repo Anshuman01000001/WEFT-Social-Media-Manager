@@ -32,26 +32,12 @@ what exists.
 
 ## Current state
 
-- `main` is at `267f391` (PR #11, the Gmail API mailer). **Two branches are
-  pushed and CI-green but not merged** — `fix/second-instance-quit` (a startup
-  crash, and the rewritten handoff) and `feat/i18n-pass` (the Portuguese pass,
-  stacked on the first). `feat/gmail-api` is superseded. See "Waiting to be
-  merged" in `HANDOFF.md`.
-- Both open branches used to revert the Gmail trim fix (`a2e3ea9`, PR #11);
-  they were cut from `646bf37` and now carry it. Nothing was force-pushed.
-- `pnpm run verify` is green: **368 tests in 34 files** on `main`, **382 in 40**
-  on `feat/i18n-pass`, **413 in 43** on `feat/history-budget`. Shared coverage
-  99.09% lines and 96.17% branches.
-- **The live Jira board was read on 29 December** — 66 issues, and twenty of
-  them were behind the code. They are now synced. What is left on it:
-  KAN-45, KAN-61, KAN-62 and the deferred social-media and reports work.
-- The history budget and its retention settings are built (KAN-68, KAN-69) on
-  `feat/history-budget`. D1 cannot report its file size from inside the
-  Worker, so the budget measures the history's own bytes.
-- The Worker refuses a write with a **code**, not with English: `RejectionCode`
-  lives in `@weft/shared`, the app translates it in
-  `apps/desktop/src/renderer/src/app/rejectionText.ts`. The English sentence is
-  only a fallback for a code the app does not know.
+- `main` is at `267f391` (PR #11, the Gmail API mailer). **Three branches are
+  pushed and CI-green but not merged** — `feat/gmail-api` (docs only),
+  `feat/i18n-pass` (the Portuguese pass) and `fix/second-instance-quit` (a
+  startup crash). See "Waiting to be merged" in `HANDOFF.md`.
+- `pnpm run verify` is green: **368 tests in 34 files**, 372 in 36 on
+  `feat/i18n-pass`. Shared coverage 98.87% lines and 97.29% branches.
 - The Worker is a real Cloudflare Worker now: it owns the one-minute cron, the
   tick, the outbox and the notification pipeline, against D1 with migrations
   through `0003_delivery.sql`. It is **deployed to production**: the **Deploy
@@ -120,16 +106,15 @@ Work through these in order; each is a real, named gap.
    passed earlier.
 5. Native tray interactions, notification clicks and login behaviour still need
    platform checks.
-6. Detailed cloud timeline queries need connectivity to work. The path is sound
-   while the app is connected and is now covered by tests; what is missing is
-   the run history in the local cache, so offline the timeline can only say to
-   reconnect.
-7. **The Gmail consent screen must be on "In production", not "Testing".**
+6. Detailed cloud timeline queries need connectivity to work.
+7. **The Worker's validation messages are still English.** Everything in the
+   renderer and in the main process is translated.
+8. **The Gmail consent screen must be on "In production", not "Testing".**
    Google expires a refresh token after seven days otherwise, and email then
    stops working with no error.
-8. **KAN-40** (reports) and **KAN-29** (weekly report) are deferred.
-9. **The live Jira list has never been read.** `HANDOFF.md` says how to
-   connect; the repo only names 28 of the tickets.
+9. **KAN-40** (reports) and **KAN-29** (weekly report) are deferred.
+10. **The live Jira list has never been read.** `HANDOFF.md` says how to
+    connect; the repo only names 28 of the tickets.
 
 ## Two traps that will bite you
 
