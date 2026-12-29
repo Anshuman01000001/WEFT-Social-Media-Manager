@@ -8,3 +8,6 @@ coverage/
 # Lockfiles are generated. Formatting them breaks the frozen-lockfile check.
 pnpm-lock.yaml
 package-lock.json
+
+# Local tool settings, written by the tools themselves. They are not ours.
+.claude/
