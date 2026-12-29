@@ -2,7 +2,7 @@
 
 For Claude Code and Codex. See [AGENTS.md](AGENTS.md) for commands and boundaries.
 
-`main` is at `267f391` (PR #11, the Gmail API mailer). **Two branches are pushed and CI-green but not merged** — see "Waiting to be merged" below. `feat/gmail-api` is superseded and can be deleted once they land. Production is deployed, in daily use, and sends real email.
+`main` is at `ae7f138` — PR #12 (the second-instance crash fix) and PR #13 (the Portuguese pass) are merged. **Two branches are still open** — see "Waiting to be merged" below. `feat/gmail-api` is superseded and can be deleted. Production is deployed, in daily use, and sends real email.
 
 ## The Jira board
 
@@ -86,14 +86,12 @@ The desktop Actions workflow builds all three platforms on their own runners and
 
 ## Waiting to be merged
 
-Two branches, both CI-green, both still needing PRs:
+Two branches, both CI-green, both still needing PRs. `fix/second-instance-quit` and `feat/i18n-pass` are merged and are gone from this list:
 
-| Branch                     | What it holds                                                                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `fix/second-instance-quit` | the second-instance crash fix, and the rewritten handoff                                                                        |
-| `feat/i18n-pass`           | the Portuguese pass, the offline reason key, the main process's own languages, the run-timeline tests and the rejection codes   |
-| `feat/history-budget`      | the history budget and its retention settings (KAN-68, KAN-69)                                                                  |     |
-| `feat/packaging`           | RPM, tar.gz and the Windows portable executable, and the workflow that builds them. Based on `main`, so it merges independently |
+| Branch                | What it holds                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `feat/history-budget` | the history budget and its retention settings (KAN-68, KAN-69)                                                                  |
+| `feat/packaging`      | RPM, tar.gz and the Windows portable executable, and the workflow that builds them. Based on `main`, so it merges independently |
 
 `feat/history-budget` is stacked on `feat/i18n-pass`. **Merging it to `main` applies migration `0004` to the production database and deploys the Worker**, because the Deploy Worker workflow runs on main pushes. `0004` is additive: two new tables and one new column, and it changes no existing row.
 
@@ -101,4 +99,4 @@ Two branches, both CI-green, both still needing PRs:
 
 `feat/gmail-api` is **superseded**: its two commits are documentation, and everything they say is in the rewritten handoff above. It can be deleted.
 
-**Both branches used to revert the Gmail trim fix.** `feat/i18n-pass` and `fix/second-instance-quit` were both cut from `646bf37`, before `a2e3ea9` (PR #11), so merging either one as it stood would have undone `apps/api/src/gmail.ts`. Both now carry `a2e3ea9` — the fix branch through a merge of `main`, the i18n branch through that merge. Nothing was force-pushed: both pushes were fast-forwards, and the trees are identical to a rebase of the same commits.
+**Two branches used to revert the Gmail trim fix, and neither does now.** `feat/i18n-pass` and `fix/second-instance-quit` were both cut from `646bf37`, before `a2e3ea9` (PR #11), so merging either one as it stood would have undone `apps/api/src/gmail.ts`. Both carry `a2e3ea9` now, and both are merged. Nothing was force-pushed: the pushes were fast-forwards, and the trees are identical to a rebase of the same commits.
