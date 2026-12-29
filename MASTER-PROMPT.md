@@ -85,12 +85,12 @@ connection made in the app cannot replace it.
 
 Work through these in order; each is a real, named gap.
 
-1. **Production is deployed but unproven.** The Worker went live on 27
+1. **Production is deployed and in daily use.** The Worker went live on 27
    December and the **Deploy Worker** workflow has deployed `main` on every
    push since, including the merge of PR #4. `DEPLOY_WORKER` is set, the
    remote database is at `0003_delivery.sql`, and the workflow health-checks
-   the endpoint after each deploy. What is missing is real use of it: nothing
-   has pointed the app at production yet, and no email has left it.
+   the endpoint after each deploy. Since 28 December the app has been pointed
+   at production and mail has left it.
 2. **The Gmail refresh token can expire.** Real email works since 28
    December, through the **Gmail API** — a Worker cannot open a raw SMTP
    connection to Gmail, because the runtime drops the socket as soon as TLS
