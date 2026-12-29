@@ -18,9 +18,13 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     env:
-      # Unsigned builds: the demo is not signed or notarized, so the packager
-      # must not go looking for a certificate.
+      # Unsigned builds are still fine: the packager must not go looking for
+      # a certificate it will not find. When the repository does have one
+      # (WIN_CSC_LINK), electron-builder signs the Windows installers with it
+      # anyway, and an empty secret changes nothing.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +37,10 @@ jobs:
       - if: startsWith(github.ref, 'refs/tags/')
         run: node -e "require('node:assert').strictEqual(process.env.GITHUB_REF_NAME, 'v'+require('./apps/desktop/package.json').version)"
       - run: pnpm -r run build
+      # The RPM is made with rpmbuild, which the runner does not carry.
+      - name: Install the RPM tools
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y rpm
       - run: pnpm --dir apps/desktop run package
       - uses: actions/upload-artifact@v4
         with:
@@ -40,6 +48,9 @@ jobs:
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
             apps/desktop/release/*.AppImage
             apps/desktop/release/*.deb
+            apps/desktop/release/*.rpm
+            apps/desktop/release/*.tar.gz
           if-no-files-found: error
