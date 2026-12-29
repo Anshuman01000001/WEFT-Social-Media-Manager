@@ -3,6 +3,7 @@ import { setLanguage, type Language } from './text'
 import type {
   CompleteStepResult,
   Connection,
+  HistoryRetention,
   LiveState,
   MailSettings,
   SaveWorkflowResult,
@@ -96,6 +97,21 @@ export function registerStateBridge(
       }
     })
   }
+  handle(STATE_CHANNELS.historyRetention, async (_event, value?: HistoryRetention) => {
+    try {
+      if (!value) return (await cloud?.historyStatus()) ?? null
+      return (await cloud?.saveHistoryRetention(value)) ?? false
+    } catch {
+      return null
+    }
+  })
+  handle(STATE_CHANNELS.historyCleanup, async (_event, mode: 'preview' | 'run') => {
+    try {
+      return (await cloud?.cleanupHistory(mode)) ?? null
+    } catch {
+      return null
+    }
+  })
   handle(STATE_CHANNELS.setup, async (_event, url: string, key: string) => {
     try {
       return (await cloud?.setup(url, key)) ?? 'invalid'

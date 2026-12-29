@@ -3,6 +3,7 @@ import { flushEmail } from './delivery'
 import { gmail } from './gmail'
 import { clockConfigFrom, clockFor } from './clock'
 import { tick } from './scheduler'
+import { budgetCheck, historyBlocked } from './history'
 import type { Env } from './env'
 
 /**
@@ -46,7 +47,9 @@ export default {
     _ctx: ExecutionContext,
   ): Promise<void> {
     const now = clockFor(env).now()
-    await tick(env.DB, now, clockConfigFrom(env).scale)
+    // The history budget is measured hourly; the tick honours what it found.
+    await budgetCheck(env.DB, now)
+    await tick(env.DB, now, clockConfigFrom(env).scale, await historyBlocked(env.DB))
     if (!env.DEMO_TIME_SCALE) await flushEmail(env.DB, now, gmail(env))
   },
 } satisfies ExportedHandler<Env>

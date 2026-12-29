@@ -1,4 +1,5 @@
 import { Connect } from './Connect'
+import { HistorySettings } from './settings/HistorySettings'
 import { useEffect, useState } from 'react'
 import { useText, useTimeFormat, clockTime, displayDate } from '../app/timeFormat'
 import { useTarget } from '../state/targetStore'
@@ -196,6 +197,7 @@ export function Settings() {
                   : '')}
         </p>
       </form>
+      <HistorySettings />
       {source?.kind === 'cloud' && (
         <details>
           <summary className="cursor-pointer text-sm">

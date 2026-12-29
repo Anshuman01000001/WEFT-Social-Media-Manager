@@ -94,11 +94,12 @@ Work through these in order; each is a real, named gap.
 1. **KAN-68/69** — history retention and protected-workflow rules are
    outstanding, and there is no automated history deletion. The 52 failed
    outbox rows from the SMTP era are the proof.
-2. **Windows NSIS and Intel/Apple Silicon macOS DMGs have never been built.**
-   The workflow uploads installers as Actions artifacts; there is **no public
-   release job**. Before public distribution: Windows Authenticode signing and
-   timestamping, Apple Developer ID signing, hardened runtime, notarization and
-   stapling.
+2. **The installers have never been built by CI.** Every target is configured
+   now — RPM, tar.gz and a Windows portable executable are new — but no
+   workflow run has produced them, and there is **no public release job**: the
+   installers exist only as Actions artifacts. Before public distribution:
+   Windows Authenticode signing and timestamping, Apple Developer ID signing,
+   hardened runtime, notarization and stapling.
 3. **DEB installation on Debian is untested**, and the GitHub noreply maintainer
    address needs confirming before distribution.
 4. **Wayland portal activation and a real keychain round trip are unverified.**

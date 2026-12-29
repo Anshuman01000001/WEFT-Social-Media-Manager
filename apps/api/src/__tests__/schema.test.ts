@@ -120,13 +120,15 @@ beforeEach(() => {
 })
 
 describe('the migration', () => {
-  it('creates the six tables', () => {
+  it('creates the eight tables', () => {
     const tables = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
       .all()
       .map((row) => (row as { name: string }).name)
 
     expect(tables).toEqual([
+      'history_budget',
+      'history_retention',
       'notification_log',
       'runs',
       'settings',

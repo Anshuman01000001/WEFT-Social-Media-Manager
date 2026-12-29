@@ -1,8 +1,11 @@
 import { Bell } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import type { CleanupPlan } from '@weft/shared'
+import { formatBytes } from '@weft/shared'
 import { useLiveStore } from '../state/liveStore'
 import { useTimeFormat, useText, clockTime, displayDate } from '../app/timeFormat'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { Button } from './ui/button'
 
 export function Inbox() {
   const t = useText()
@@ -12,6 +15,20 @@ export function Inbox() {
     JSON.parse(localStorage.getItem('weft-seen') ?? '[]'),
   )
   const [open, setOpen] = useState(false)
+  // The history budget's warning offers a cleanup, and shows what it would
+  // remove before it does (KAN-68).
+  const [plan, setPlan] = useState<CleanupPlan>()
+  const [cleaning, setCleaning] = useState(false)
+  async function preview() {
+    const result = await window.weft?.cleanupHistory?.('preview')
+    if (result) setPlan(result)
+  }
+  async function cleanUp() {
+    setCleaning(true)
+    await window.weft?.cleanupHistory?.('run')
+    setCleaning(false)
+    setPlan(undefined)
+  }
   const visible = (items ?? [])
     .filter((n) => n.channel !== 'os')
     .sort((a, b) => b.createdAt - a.createdAt)
@@ -32,6 +49,9 @@ export function Inbox() {
     run_completed: t('Workflow completed', 'Fluxo concluído'),
     run_timed_out: t('Workflow timed out', 'Prazo encerrado'),
     early_completion: t('Completed early', 'Concluída antes do prazo'),
+    history_warning: t('History is filling up', 'O histórico está enchendo'),
+    history_cleanup: t('History was cleaned up', 'O histórico foi limpo'),
+    history_blocked: t('History is full', 'O histórico está cheio'),
   }
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -66,9 +86,31 @@ export function Inbox() {
               {n.workflow}
               {n.step && ' · ' + n.step}
             </p>
+            {n.detail && <p>{n.detail}</p>}
             <small>
               {displayDate(n.createdAt)} · {clockTime(n.createdAt, format)}
             </small>
+            {n.type === 'history_warning' && !plan && (
+              <Button variant="outline" className="mt-1" onClick={() => void preview()}>
+                {t('Clean up now', 'Limpar agora')}
+              </Button>
+            )}
+            {plan && (
+              <div className="mt-1">
+                <p>
+                  {plan.items.length
+                    ? `${plan.items.length} ${t('to remove', 'a remover')} · ${formatBytes(plan.bytes)}`
+                    : t('There is nothing to remove.', 'Não há nada para remover.')}
+                </p>
+                <Button
+                  variant="outline"
+                  disabled={cleaning || !plan.items.length}
+                  onClick={() => void cleanUp()}
+                >
+                  {t('Yes, clean up', 'Sim, limpar')}
+                </Button>
+              </div>
+            )}
           </div>
         ))}
       </DropdownMenuContent>
