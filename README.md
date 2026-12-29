@@ -10,6 +10,20 @@ and API key. Cached cloud data is read-only while offline.
 See [HANDOFF.md](HANDOFF.md) for validation and limitations
 and [AGENTS.md](AGENTS.md) for development commands.
 
+## Installing
+
+Prebuilt installers are on the
+[releases page](https://github.com/Anshuman01000001/WEFT-Social-Media-Manager/releases).
+
+| Platform | What to download                                                                     |
+| -------- | ------------------------------------------------------------------------------------ |
+| Linux    | the AppImage (runs on nearly any distro without installing), or a DEB, RPM or tar.gz |
+| Windows  | the installer, or the portable executable that needs no install                      |
+| macOS    | the DMG for Apple Silicon or Intel                                                   |
+
+The builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn
+on the first run.
+
 ## Architecture in one paragraph
 
 The schedule, the database and the email sender live in a **Cloudflare
