@@ -54,3 +54,29 @@ jobs:
             apps/desktop/release/*.rpm
             apps/desktop/release/*.tar.gz
           if-no-files-found: error
+
+  release:
+    needs: package
+    # A tag means people are going to download these, not just CI.
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=$(find installers -type f ! -name '*.blockmap')
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $files --clobber
+          else
+            # A draft, not a published release: publishing stays a person's
+            # decision, and so does the signing.
+            gh release create "$GITHUB_REF_NAME" $files \
+              --title "WEFT $GITHUB_REF_NAME" --generate-notes --draft
+          fi
