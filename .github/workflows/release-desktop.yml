@@ -15,7 +15,10 @@ jobs:
       matrix:
         # A .dmg can only be built on macOS, and the Windows installer needs
         # Windows, so each platform is built on its own runner.
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # The Intel macOS pool has runners far more often than the Apple
+        # Silicon one. It builds both architectures. (macos-26-large would be
+        # a larger runner, and those need a payment method.)
+        os: [ubuntu-latest, windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     env:
       # Unsigned builds are still fine: the packager must not go looking for
@@ -64,6 +67,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Reading this run's artifacts. Naming any permission sets the rest to
+      # none, so this has to be asked for.
+      actions: read
     steps:
       - uses: actions/download-artifact@v4
         with:
