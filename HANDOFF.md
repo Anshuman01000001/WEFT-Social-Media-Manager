@@ -62,7 +62,8 @@ curl -s --netrc-file ~/.config/weft/jira-netrc \
 5. **Detailed cloud timeline queries need connectivity to work.** The whole path is sound while the app is connected: the renderer asks for the right workflow and the main process builds the right URL, and both are now covered by tests. What is missing is the run history in the local cache — `snapshot.sqlite` holds the `/state` snapshot only, so offline the timeline can say nothing but "reconnect".
 6. **The Gmail consent screen must be on "In production", not "Testing".** Google expires a refresh token after seven days otherwise, and email stops working with no error. Worth checking before it bites.
 7. **52 failed rows** sit in the production outbox, showing as red mail in the bell. They are terminal, so the cron will not retry them. Clearing them is one `DELETE`; it has not been done because it is a production write and it removes the record of the SMTP era. KAN-68 should solve it properly. **The user chose on 29 December to leave them for KAN-68.**
-8. **KAN-40** (reports) and **KAN-29** (weekly report) are deferred.
+8. **The email noise, and the step estimates behind it.** The production notification recipient was cleared on 29 December, so no email is sent until an address is put back in Settings. The reason it was noisy: the one production workflow repeats every 120 minutes with steps estimated at 2, 4 and 10 minutes, so every step of every run goes overdue, and each overdue step sends its own email — four per cycle. The mailer is behaving as designed (KAN-29 sends an email when a step runs out of time). Two ways to make it quieter, both needing the owner's call: raise the step estimates to something realistic, so only the run-started email is sent; or change the Worker to email once per run instead of once per overdue step.
+9. **KAN-40** (reports) and **KAN-29** (weekly report) are deferred.
 
 ## Running and validation
 
@@ -71,7 +72,7 @@ curl -s --netrc-file ~/.config/weft/jira-netrc \
 - `pnpm run dev:demo` runs the Worker on a 60× clock with its own database under `.wrangler/demo-state`, wiping it on every start, and fires the tick every 5 real seconds because `wrangler dev` never fires Cloudflare's cron on its own.
 - State refreshes every 15 seconds and on focus/resume. The disposable `snapshot.sqlite` in Electron userData holds unencrypted workflow data scoped to the connection, without the API key. Offline writes are blocked and never queued.
 - `pnpm run verify` is green: **368 tests in 34 files** on `main`, **382 in 40** on `feat/i18n-pass`, and **413 in 43** on `feat/history-budget`. Shared coverage 99.09% lines and 96.17% branches against the 80% gate.
-- Production: the Worker is deployed, the remote database is at `0003_delivery.sql`, and `DEPLOY_WORKER` is set so the Deploy Worker workflow deploys `main` on every push that touches it.
+- Production: the Worker is deployed, the remote database is at `0003_delivery.sql`, and `DEPLOY_WORKER` is set so the Deploy Worker workflow deploys `main` on every push that touches it. **The notification recipient in the production `settings` row is empty** (cleared on 29 December): an empty recipient means the Worker sends no mail, and the app's Settings screen takes an address back.
 - Electron warns that synchronous safeStorage availability checks are deprecated.
 
 ## Packaging
