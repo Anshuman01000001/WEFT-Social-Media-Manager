@@ -20,12 +20,7 @@ it('caps a very long error so one row cannot hold a whole stack trace', () => {
 function fixture() {
   const db = new DatabaseSync(':memory:')
   const dir = join(dirname(fileURLToPath(import.meta.url)), '../../migrations')
-  for (const name of [
-    '0001_init',
-    '0002_schema_v2',
-    '0003_delivery',
-    '0004_history_budget',
-  ])
+  for (const name of ['0001_init', '0002_schema_v2', '0003_delivery', '0004_history_budget'])
     db.exec(readFileSync(join(dir, name + '.sql'), 'utf8'))
   const adapter = {
     prepare(sql: string) {
